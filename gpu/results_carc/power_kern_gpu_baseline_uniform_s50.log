@@ -1,0 +1,5 @@
+  [1/4] Loading NPZ...            (22 ms)  A=1024x1024 nnz=523255  B=1024x1024 nnz=523255
+  [2/4] Uploading to GPU...       (130 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (83 ms)  C=1024x1024 nnz=1048576  kernel=83.08ms  6.44 GFLOPS
+  [4/4] Saving output...          (30 ms)  -> results/pwr_gpu_baseline_uniform_s50.npz
+  TOTAL: 264 ms

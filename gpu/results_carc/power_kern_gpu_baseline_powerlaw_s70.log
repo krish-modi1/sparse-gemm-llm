@@ -1,0 +1,5 @@
+  [1/4] Loading NPZ...            (4 ms)  A=1024x1024 nnz=57134  B=1024x1024 nnz=57134
+  [2/4] Uploading to GPU...       (143 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (21 ms)  C=1024x1024 nnz=371931  kernel=21.06ms  0.30 GFLOPS
+  [4/4] Saving output...          (12 ms)  -> results/pwr_gpu_baseline_powerlaw_s70.npz
+  TOTAL: 180 ms

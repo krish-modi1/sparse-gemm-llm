@@ -1,0 +1,5 @@
+  [1/4] Loading NPZ...            (15 ms)  A=1024x1024 nnz=313959  B=1024x1024 nnz=313959  scratch=4MiB
+  [2/4] Uploading to GPU...       (126 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (7 ms)  C=1024x1024 nnz=1048576  kernel=6.96ms  27.66 GFLOPS
+  [4/4] Saving output...          (26 ms)  -> results/pwr_naive_kernel_uniform_s70.npz
+  TOTAL: 174 ms

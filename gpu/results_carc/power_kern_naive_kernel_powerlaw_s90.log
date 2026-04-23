@@ -1,0 +1,5 @@
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=16079  B=1024x1024 nnz=16079  scratch=4MiB
+  [2/4] Uploading to GPU...       (133 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=1024x1024 nnz=53094  kernel=1.83ms  0.28 GFLOPS
+  [4/4] Saving output...          (3 ms)  -> results/pwr_naive_kernel_powerlaw_s90.npz
+  TOTAL: 140 ms

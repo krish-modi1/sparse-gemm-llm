@@ -1,0 +1,24 @@
+local/
+.claude/
+
+# Compiled CUDA binaries                                                                           
+gpu/*.o                                                                                            
+gpu/*.out                                                                                          
+gpu/gpu_baseline                                                             
+gpu/naive_kernel                                                                                   
+gpu/env_check
+                                                                                                    
+# SLURM output files                                                                               
+*.out
+*.err
+slurm-*.out                                                                                        
+                                                                            
+# Result .npz files (generated, not source)                                                        
+gpu/results/*.npz
+                                                                                                    
+# Profiling output                                                           
+gpu/profile/
+
+# Python cache
+__pycache__/
+*.pyc
