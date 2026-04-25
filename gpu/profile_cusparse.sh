@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Profile gpu_baseline (cuSPARSE) with Nsight Compute.
 # Run on CARC where ncu profiling permissions are enabled.
+# If ncu fails with ERR_NVGPUCTRPERM, email hpc@usc.edu:
+#   "Please set NVreg_RestrictProfilingToAdminUsers=0 for job <jobid>"
 # Usage: ./profile_cusparse.sh [data_dir]
 set -euo pipefail
 
@@ -17,21 +19,19 @@ gpu__time_duration.sum"
 
 for S in 50 70 90; do
     for PATTERN in uniform powerlaw; do
-        # Prefer real model data from Person 5 (768×768 ViT); fall back to T2 synthetic.
-        A=$(ls "${DATA_DIR}/vit_base_"*"_s${S}.npz" 2>/dev/null | head -1)
-        if [ -z "$A" ]; then
-            A="${DATA_DIR}/T2-${PATTERN}-s${S}_A.npz"
-        fi
-        if [ ! -f "$A" ]; then
-            echo "WARNING: no matrix for pattern=${PATTERN} s=${S}, skipping (run: python3 master_check.py --prepare --tier 2)"
+        A="${DATA_DIR}/T2-${PATTERN}-s${S}_A.npz"
+        B="${DATA_DIR}/T2-${PATTERN}-s${S}_B.npz"
+        if [ ! -f "$A" ] || [ ! -f "$B" ]; then
+            echo "WARNING: T2-${PATTERN}-s${S} not found, skipping (run: python3 master_check.py --prepare --tier 2)"
             continue
         fi
-        echo "Profiling cuSPARSE: pattern=${PATTERN} sparsity=${S}% (${A})..."
+        echo "Profiling cuSPARSE: pattern=${PATTERN} sparsity=${S}%..."
         ncu --metrics "$METRICS" \
             --csv \
             --log-file "${OUT_DIR}/cusparse_${PATTERN}_s${S}.csv" \
             --target-processes all \
-            ./gpu_baseline "$A" "$A" /tmp/cusparse_out_${PATTERN}_s${S}.npz
+            ./gpu_baseline "$A" "$B" /tmp/cusparse_out_${PATTERN}_s${S}.npz \
+        || { echo "ERROR: ncu failed for ${PATTERN}-s${S} (check ERR_NVGPUCTRPERM above)"; }
     done
 done
 

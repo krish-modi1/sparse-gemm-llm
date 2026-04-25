@@ -1,5 +1,50 @@
-  [1/4] Loading NPZ...            (6 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104747  scratch=4MiB
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.17ms  18.38 GFLOPS
+  [4/4] Saving output...          (89 ms)  -> results/pwr_naive_kernel_uniform_s90.npz
+  TOTAL: 258 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.17ms  18.40 GFLOPS
+  [4/4] Saving output...          (14 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 175 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
   [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=1024x1024 nnz=1048525  kernel=1.97ms  10.86 GFLOPS
-  [4/4] Saving output...          (407 ms)  -> results/pwr_naive_kernel_uniform_s90.npz
-  TOTAL: 562 ms
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.16ms  18.53 GFLOPS
+  [4/4] Saving output...          (19 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.18ms  18.26 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.18ms  18.24 GFLOPS
+  [4/4] Saving output...          (19 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 171 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.16ms  18.48 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (164 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.16ms  18.58 GFLOPS
+  [4/4] Saving output...          (19 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 186 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.17ms  18.35 GFLOPS
+  [4/4] Saving output...          (17 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.16ms  18.55 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.17ms  18.43 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 169 ms

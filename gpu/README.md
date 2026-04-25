@@ -1,9 +1,11 @@
 # GPU SpGEMM — Person 3 Implementation
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
-> **Status (2026-04-21):** T0–T3 COMPLETE — **45/46 PASS** on CARC V100 (Tesla V100-PCIE-32GB,
-> SLURM job 8266841). 1 expected MISSING (cuSPARSE ALG3 int32 overflow for TinyLlama
-> 2048×5632 near-dense output). Correctness tolerance: 2e-4. Power measurement: 10/10 rows.
+> **Status (2026-04-25):** T0–T3 COMPLETE — **44/46 PASS** on CARC L40S (NVIDIA L40S,
+> 46068 MiB, sm_89, SLURM job 8364508). 2 expected MISSING (cuSPARSE ALG3 int32 overflow
+> for TinyLlama 2048×5632, both s50 and s70). Correctness tolerance: 2e-4.
+> Power measurement: 10/10 rows (10 ms sampling, 10 reps).
+> Nsight profiling: blocked on CARC (ERR_NVGPUCTRPERM, job 8364443 — email hpc@usc.edu).
 
 ---
 
@@ -25,7 +27,8 @@ Person 5's pruning pipeline outputs NPZ files that these kernels consume directl
 ```
 gpu/
 ├── Makefile                build system (sm_86 default; override with CUDA_ARCH=sm_70/80/89)
-├── slurm_job.sl            complete SLURM job script — submits, builds, runs, checks, power
+├── slurm_job.sl            complete SLURM job script — build, run all tests, check, power
+├── profile_job.sl          SLURM job for Nsight Compute profiling (requires ncu admin perms)
 ├── csr_io.h / csr_io.cpp   Zip64-aware NPZ reader/writer + CUDA upload/download helpers
 ├── env_check.cu            GPU environment smoke test — run first on any new machine
 ├── gpu_baseline.cu         cuSPARSE SpGEMM (9-step call sequence; ALG3 via -DUSE_ALG3)
@@ -33,6 +36,8 @@ gpu/
 ├── master_check.py         primary harness: --prepare (data gen), --check (validation)
 ├── correctness_check.py    black-box validator for Person 4's kernel
 ├── measure_power.sh        nvidia-smi power sampling during T2 kernel execution
+├── profile_naive.sh        Nsight Compute profiling for naive_kernel
+├── profile_cusparse.sh     Nsight Compute profiling for gpu_baseline
 ├── validation_report.md    complete correctness + performance results (this run)
 └── GPU_Implementation_Notes.md  full architecture and design notes
 ```
@@ -62,17 +67,17 @@ cd gpu/
 # Local development (RTX 3060 Laptop, sm_86)
 make all
 
-# CARC V100
-make all CUDA_ARCH=sm_70
-make gpu_baseline_alg3 CUDA_ARCH=sm_70    # required for TinyLlama 2048×5632
+# CARC L40S (production — assigned in job 8364508)
+make all CUDA_ARCH=sm_89
+make gpu_baseline_alg3 CUDA_ARCH=sm_89    # required for TinyLlama 2048×5632
 
 # CARC A100
 make all CUDA_ARCH=sm_80
 make gpu_baseline_alg3 CUDA_ARCH=sm_80
 
-# CARC L40S
-make all CUDA_ARCH=sm_89
-make gpu_baseline_alg3 CUDA_ARCH=sm_89
+# CARC V100 (older node)
+make all CUDA_ARCH=sm_70
+make gpu_baseline_alg3 CUDA_ARCH=sm_70
 ```
 
 `make all` builds: `env_check`, `gpu_baseline`, `naive_kernel`.
@@ -171,7 +176,7 @@ The script runs all 46 tests sequentially. Individual failures (e.g., T3-tllm cu
 caught with `if/else` and do not abort the script. Final line prints:
 `=== Run summary: N passed, M failed ===`
 
-Expected result: `44 passed, 2 failed` (the 2 failures are T3-tllm cusparse — expected).
+Expected result: `44 passed, 2 failed` (the 2 failures are T3-tllm-s50 and T3-tllm-s70 cusparse — expected ALG3 overflow).
 
 ### Step 5 — Validate correctness
 
@@ -181,9 +186,9 @@ python3 master_check.py --check --tier 0 1 2 3
 
 Expected result:
 ```
-Total: 46  PASS: 45  FAIL: 0  MISSING: 2
+Total: 46  PASS: 44  FAIL: 0  MISSING: 2
 ```
-(1 MISSING = T3-tllm-s50 cusparse, 1 MISSING = T3-tllm-s70 cusparse)
+(MISSING = T3-tllm-s50 cusparse and T3-tllm-s70 cusparse — both fail ALG3 int32 overflow)
 
 If you see `FAIL` for any test other than these two, something is wrong.
 
@@ -194,13 +199,13 @@ bash measure_power.sh data/
 ```
 
 Runs T2 uniform×{50,70,90} and powerlaw×{70,90} with both kernels while sampling
-`nvidia-smi` power draw at 100 ms intervals. Writes `results/power_efficiency.csv`.
+`nvidia-smi` power draw at 10 ms intervals (10 repetitions per kernel). Writes `results/power_efficiency.csv`.
 
 Expected result: 10 rows, no SKIP messages.
 
 ---
 
-## Confirmed results (CARC V100, job 8266841, 2026-04-21)
+## Confirmed results (CARC L40S, job 8364508, 2026-04-25)
 
 ### cuSPARSE vs naive — kernel time (ms) and GFLOPS
 
@@ -208,31 +213,31 @@ Expected result: 10 rows, no SKIP messages.
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | cuSPARSE GFLOPS | Naive GFLOPS |
 |---|---|---|---|---|---|---|
-| uniform | 50% | 85.26  | 16.81 | **5.1×** | 6.29  | 31.91 |
-| uniform | 70% | 41.42  | 6.98  | **5.9×** | 4.66  | 27.65 |
-| uniform | 90% | 22.73  | 1.96  | **11.6×** | 0.94  | 10.97 |
-| powerlaw | 70% | 20.83 | 2.30  | **9.1×** | 0.10  | 0.89 |
-| powerlaw | 90% | 21.42 | 1.67  | **12.8×** | 0.01  | 0.12 |
+| uniform | 50% | 64.75  | 8.90  | **7.3×** | 8.28  | 60.25 |
+| uniform | 70% | 27.52  | 3.87  | **7.1×** | 7.01  | 49.91 |
+| uniform | 90% | 14.63  | 1.16  | **12.6×** | 1.47  | 18.51 |
+| powerlaw | 70% | 13.85 | 1.25  | **11.1×** | 0.15  | 1.64 |
+| powerlaw | 90% | 13.64 | 0.87  | **15.7×** | 0.02  | 0.24 |
 
 **T3 — Transformer shapes (key results):**
 
 | Shape | Sparsity | cuSPARSE ms | Naive ms | Speedup |
 |---|---|---|---|---|
-| 768×768 (ViT)   | 50% | 42.80  | 6.76  | **6.3×** |
-| 768×768 (ViT)   | 90% | 21.76  | 2.05  | **10.6×** |
-| 768×3072 (GPT-2) | 50% | 163.95 | 33.13 | **4.9×** |
-| 768×3072 (GPT-2) | 90% | 25.45  | 2.85  | **8.9×** |
-| 2048×5632 (tllm) | 50% | ❌ ALG3 overflow | 2761.40 | — |
-| 2048×5632 (tllm) | 70% | ❌ ALG3 overflow | 1063.57 | — |
+| 768×768 (ViT)   | 50% | 29.92  | 4.01  | **7.5×** |
+| 768×768 (ViT)   | 90% | 14.04  | 0.90  | **15.6×** |
+| 768×3072 (GPT-2) | 50% | 127.39 | 16.76 | **7.6×** |
+| 768×3072 (GPT-2) | 90% | 15.07  | 1.64  | **9.2×** |
+| 2048×5632 (tllm) | 50% | ❌ ALG3 overflow | 269.71 | — |
+| 2048×5632 (tllm) | 70% | ❌ ALG3 overflow | 95.63  | — |
 
 **T2 power efficiency:**
 
 | Kernel | Pattern | Sparsity | GFLOPS/W |
 |---|---|---|---|
-| naive_kernel | uniform | 50% | **0.7647** |
-| gpu_baseline | uniform | 50% | 0.1042 |
-| naive_kernel | powerlaw | 90% | 0.0067 |
-| gpu_baseline | powerlaw | 90% | 0.0005 |
+| naive_kernel | uniform | 50% | **0.6365** |
+| gpu_baseline | uniform | 50% | 0.0828 |
+| naive_kernel | powerlaw | 90% | 0.0027 |
+| gpu_baseline | powerlaw | 90% | 0.0002 |
 
 GFLOPS formula: `2 × nnz_A × (nnz_B / rows_B) / (kernel_ms × 1e6)`
 
@@ -305,8 +310,8 @@ instead of `./gpu_baseline`.
 |---|---|---|
 | cuSPARSE OOM on T3-tllm with ALG1 | `CUSPARSE_STATUS_INSUFFICIENT_RESOURCES` at gpu_baseline.cu:89 | Use `./gpu_baseline_alg3` (compiled with `-DUSE_ALG3`) — auto-selected by `master_check.py` |
 | cuSPARSE ALG3 nnz=0 for T3-tllm | Clean exit(1): "cuSPARSE returned nnz=0 for non-trivial inputs" | Known library limitation (int32 overflow in work counters at 11.5M output entries). Naive kernel handles correctly. |
-| cuSPARSE slow at uniform-s50 | 1500+ ms on RTX 3060 (85 ms on V100) | Expected: SPGEMM_DEFAULT allocates work buffers proportional to dense output. V100 faster due to bandwidth. |
+| cuSPARSE slow at uniform-s50 | 1500+ ms on RTX 3060 (64.75 ms on L40S) | Expected: SPGEMM_DEFAULT allocates work buffers proportional to dense output. L40S faster due to bandwidth. |
 | Naive kernel slow on power-law | GFLOPS drops 30× vs uniform at same sparsity | Intentional — warp divergence from row-length imbalance is the phenomenon being studied |
 | GPU binary hangs in VS Code | Stuck at `[1/4] Loading NPZ...` or driver init | Run in standalone terminal; on WSL2 use `! <command>` prefix in Claude Code |
-| Nsight `ncu` permission denied | Permission error when profiling | Request `NVreg_RestrictProfilingToAdminUsers=0` from CARC admin, or profile locally with sudo |
+| Nsight `ncu` permission denied | ERR_NVGPUCTRPERM on node b18-17 (job 8364443) | **Confirmed blocked**. Email hpc@usc.edu: subject 'NVreg_RestrictProfilingToAdminUsers request — job 8364443' |
 | Person 5 data not available | No real `.npz` files | Use transformer-shaped synthetic data from `master_check.py --prepare --tier 3` |
