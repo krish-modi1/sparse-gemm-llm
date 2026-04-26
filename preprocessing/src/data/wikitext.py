@@ -46,7 +46,7 @@ def get_wikitext_loader(
     batch_size=8,
     block_size=128,
     shuffle=True,
-    num_workers=2,
+    num_workers=0,
 ):
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -69,7 +69,7 @@ def get_wikitext_calibration_loader(
     tokenizer,
     batch_size=8,
     block_size=128,
-    num_workers=2,
+    num_workers=0,
 ):
     return get_wikitext_loader(
         tokenizer=tokenizer,

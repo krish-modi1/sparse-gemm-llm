@@ -8,7 +8,7 @@ def get_cifar100_loader(
     split="train",
     batch_size=32,
     shuffle=True,
-    num_workers=2,
+    num_workers=0,
 ):
     dataset = load_dataset("cifar100", split=split)
 
@@ -46,7 +46,7 @@ def get_cifar100_loader(
 def get_cifar100_calibration_loader(
     processor,
     batch_size=32,
-    num_workers=2,
+    num_workers=0,
 ):
     return get_cifar100_loader(
         processor=processor,
