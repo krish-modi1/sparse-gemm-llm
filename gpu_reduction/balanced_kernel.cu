@@ -3,6 +3,7 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include "csr_io.h"
 
 #define CHECK_CUDA(call) \
@@ -197,66 +198,133 @@ int main(int argc, char** argv) {
     int *d_keys, *d_is;
     float *d_vals;
 
-    cudaMalloc(&d_keys, n*sizeof(int));
-    cudaMalloc(&d_vals, n*sizeof(float));
-    cudaMalloc(&d_is, n*sizeof(int));
+    CHECK_CUDA(cudaMalloc(&d_keys, n*sizeof(int)));
+    CHECK_CUDA(cudaMalloc(&d_vals, n*sizeof(float)));
+    CHECK_CUDA(cudaMalloc(&d_is, n*sizeof(int)));
 
-    cudaMemcpy(d_keys, keys.data(), n*sizeof(int), cudaMemcpyHostToDevice);
-    cudaMemcpy(d_vals, vals.data(), n*sizeof(float), cudaMemcpyHostToDevice);
+    CHECK_CUDA(cudaMemcpy(d_keys, keys.data(), n*sizeof(int), cudaMemcpyHostToDevice));
+    CHECK_CUDA(cudaMemcpy(d_vals, vals.data(), n*sizeof(float), cudaMemcpyHostToDevice));
 
     int threads = 256;
-    int blocks = (n+threads-1)/threads;
+    int blocks = (n + threads - 1) / threads;
 
-    mark_segment_starts<<<blocks,threads>>>(d_keys,d_is,n);
+    cudaEvent_t start, stop;
+    CHECK_CUDA(cudaEventCreate(&start));
+    CHECK_CUDA(cudaEventCreate(&stop));
+
+    float mark1_ms = 0.0f;
+    float shared_ms = 0.0f;
+    float mark2_ms = 0.0f;
+    float final_ms = 0.0f;
+
+    // ----------------------------
+    // Kernel 1 timing: mark starts
+    // ----------------------------
+    CHECK_CUDA(cudaEventRecord(start));
+    mark_segment_starts<<<blocks, threads>>>(d_keys, d_is, n);
+    CHECK_CUDA(cudaEventRecord(stop));
+    CHECK_CUDA(cudaEventSynchronize(stop));
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaEventElapsedTime(&mark1_ms, start, stop));
 
     int *d_pk, *d_cnt;
     float *d_pv;
 
-    cudaMalloc(&d_pk,n*sizeof(int));
-    cudaMalloc(&d_pv,n*sizeof(float));
-    cudaMalloc(&d_cnt,sizeof(int));
-    cudaMemset(d_cnt,0,sizeof(int));
+    CHECK_CUDA(cudaMalloc(&d_pk, n*sizeof(int)));
+    CHECK_CUDA(cudaMalloc(&d_pv, n*sizeof(float)));
+    CHECK_CUDA(cudaMalloc(&d_cnt, sizeof(int)));
+    CHECK_CUDA(cudaMemset(d_cnt, 0, sizeof(int)));
 
-    shared_reduce_partials<<<blocks,threads,threads*(sizeof(int)+sizeof(float))>>>(
-        d_keys,d_vals,d_is,d_pk,d_pv,d_cnt,n);
+    // ----------------------------------------
+    // Kernel 2 timing: shared reduce partials
+    // ----------------------------------------
+    CHECK_CUDA(cudaEventRecord(start));
+    shared_reduce_partials<<<blocks, threads, threads*(sizeof(int)+sizeof(float))>>>(
+        d_keys, d_vals, d_is, d_pk, d_pv, d_cnt, n);
+    CHECK_CUDA(cudaEventRecord(stop));
+    CHECK_CUDA(cudaEventSynchronize(stop));
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaEventElapsedTime(&shared_ms, start, stop));
 
     int pc;
-    cudaMemcpy(&pc,d_cnt,sizeof(int),cudaMemcpyDeviceToHost);
+    CHECK_CUDA(cudaMemcpy(&pc, d_cnt, sizeof(int), cudaMemcpyDeviceToHost));
 
     std::vector<int> pk(pc);
     std::vector<float> pv(pc);
 
-    cudaMemcpy(pk.data(),d_pk,pc*sizeof(int),cudaMemcpyDeviceToHost);
-    cudaMemcpy(pv.data(),d_pv,pc*sizeof(float),cudaMemcpyDeviceToHost);
+    CHECK_CUDA(cudaMemcpy(pk.data(), d_pk, pc*sizeof(int), cudaMemcpyDeviceToHost));
+    CHECK_CUDA(cudaMemcpy(pv.data(), d_pv, pc*sizeof(float), cudaMemcpyDeviceToHost));
 
-    sort_pairs(pk,pv);
+    sort_pairs(pk, pv);
 
-    int *d_mk,*d_mis;
-    float *d_mv,*d_out;
+    int *d_mk, *d_mis;
+    float *d_mv, *d_out;
 
-    cudaMalloc(&d_mk,pc*sizeof(int));
-    cudaMalloc(&d_mv,pc*sizeof(float));
-    cudaMalloc(&d_mis,pc*sizeof(int));
-    cudaMalloc(&d_out,out_size*sizeof(float));
+    CHECK_CUDA(cudaMalloc(&d_mk, pc*sizeof(int)));
+    CHECK_CUDA(cudaMalloc(&d_mv, pc*sizeof(float)));
+    CHECK_CUDA(cudaMalloc(&d_mis, pc*sizeof(int)));
+    CHECK_CUDA(cudaMalloc(&d_out, out_size*sizeof(float)));
 
-    cudaMemcpy(d_mk,pk.data(),pc*sizeof(int),cudaMemcpyHostToDevice);
-    cudaMemcpy(d_mv,pv.data(),pc*sizeof(float),cudaMemcpyHostToDevice);
+    CHECK_CUDA(cudaMemcpy(d_mk, pk.data(), pc*sizeof(int), cudaMemcpyHostToDevice));
+    CHECK_CUDA(cudaMemcpy(d_mv, pv.data(), pc*sizeof(float), cudaMemcpyHostToDevice));
 
-    cudaMemset(d_out,0,out_size*sizeof(float));
+    CHECK_CUDA(cudaMemset(d_out, 0, out_size*sizeof(float)));
 
-    int mblocks = (pc+threads-1)/threads;
+    int mblocks = (pc + threads - 1) / threads;
 
-    mark_segment_starts<<<mblocks,threads>>>(d_mk,d_mis,pc);
+    // -----------------------------
+    // Kernel 3 timing: mark partials
+    // -----------------------------
+    CHECK_CUDA(cudaEventRecord(start));
+    mark_segment_starts<<<mblocks, threads>>>(d_mk, d_mis, pc);
+    CHECK_CUDA(cudaEventRecord(stop));
+    CHECK_CUDA(cudaEventSynchronize(stop));
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaEventElapsedTime(&mark2_ms, start, stop));
 
-    final_reduce<<<mblocks,threads>>>(d_mk,d_mv,d_mis,d_out,pc);
+    // -----------------------------
+    // Kernel 4 timing: final reduce
+    // -----------------------------
+    CHECK_CUDA(cudaEventRecord(start));
+    final_reduce<<<mblocks, threads>>>(d_mk, d_mv, d_mis, d_out, pc);
+    CHECK_CUDA(cudaEventRecord(stop));
+    CHECK_CUDA(cudaEventSynchronize(stop));
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaEventElapsedTime(&final_ms, start, stop));
 
     std::vector<float> dense(out_size);
-    cudaMemcpy(dense.data(),d_out,out_size*sizeof(float),cudaMemcpyDeviceToHost);
+    CHECK_CUDA(cudaMemcpy(dense.data(), d_out, out_size*sizeof(float), cudaMemcpyDeviceToHost));
 
     CsrHost out;
-    dense_to_csr(dense,A.rows,B.cols,out);
+    dense_to_csr(dense, A.rows, B.cols, out);
 
-    save_csr_npz(argv[3],out);
+    save_csr_npz(argv[3], out);
+
+    float kernel_only_ms = mark1_ms + shared_ms + mark2_ms + final_ms;
 
     std::cout << "DONE. Output written.\n";
+    std::cout << "NUM_PRODUCTS=" << n << "\n";
+    std::cout << "NUM_PARTIALS=" << pc << "\n";
+    std::cout << "MARK1_MS=" << mark1_ms << "\n";
+    std::cout << "SHARED_REDUCE_MS=" << shared_ms << "\n";
+    std::cout << "MARK2_MS=" << mark2_ms << "\n";
+    std::cout << "FINAL_REDUCE_MS=" << final_ms << "\n";
+    std::cout << "KERNEL_ONLY_MS=" << kernel_only_ms << "\n";
+    std::cout << "KERNEL_ONLY_SEC=" << kernel_only_ms / 1000.0 << "\n";
+
+    cudaEventDestroy(start);
+    cudaEventDestroy(stop);
+
+    cudaFree(d_keys);
+    cudaFree(d_vals);
+    cudaFree(d_is);
+    cudaFree(d_pk);
+    cudaFree(d_pv);
+    cudaFree(d_cnt);
+    cudaFree(d_mk);
+    cudaFree(d_mv);
+    cudaFree(d_mis);
+    cudaFree(d_out);
+
+    return 0;
 }
