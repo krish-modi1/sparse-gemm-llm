@@ -1,9 +1,9 @@
 # GPU SpGEMM — Person 3 Implementation
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
-> **Status (2026-04-25):** T0–T3 COMPLETE — **44/46 PASS** on CARC L40S (NVIDIA L40S,
-> 46068 MiB, sm_89, SLURM job 8364508). 2 expected MISSING (cuSPARSE ALG3 int32 overflow
-> for TinyLlama 2048×5632, both s50 and s70). Correctness tolerance: 2e-4.
+> **Status (2026-04-25):** T0–T3 COMPLETE — **45/48 PASS** on CARC (L40S job 8364508,
+> sm_89 + A40 job 8366013, sm_86). 3 expected MISSING (cuSPARSE ALG3 int32 overflow for
+> TinyLlama 2048×5632 at all sparsities — output always 100% dense). Correctness tol: 2e-4.
 > Power measurement: 10/10 rows (10 ms sampling, 10 reps).
 > Nsight profiling: blocked on CARC (ERR_NVGPUCTRPERM, job 8364443 — email hpc@usc.edu).
 
@@ -28,6 +28,7 @@ Person 5's pruning pipeline outputs NPZ files that these kernels consume directl
 gpu/
 ├── Makefile                build system (sm_86 default; override with CUDA_ARCH=sm_70/80/89)
 ├── slurm_job.sl            complete SLURM job script — build, run all tests, check, power
+├── large_matrix_job.sl     boundary scan: N=1024..6144 × 4 sparsities; cuSPARSE vs naive crossover
 ├── profile_job.sl          SLURM job for Nsight Compute profiling (requires ncu admin perms)
 ├── csr_io.h / csr_io.cpp   Zip64-aware NPZ reader/writer + CUDA upload/download helpers
 ├── env_check.cu            GPU environment smoke test — run first on any new machine
@@ -103,7 +104,7 @@ sbatch gpu/slurm_job.sl
 2. `make clean && make all && make gpu_baseline_alg3`
 3. `./env_check` smoke test
 4. `python3 master_check.py --prepare --tier 0 1 2 3` — generates data + run script
-5. `bash results/run_gpu_tests.sh` — runs all 46 tests, tolerates individual failures
+5. `bash results/run_gpu_tests.sh` — runs all 48 tests, tolerates individual failures
 6. `python3 master_check.py --check --tier 0 1 2 3` — prints PASS/FAIL table
 7. `bash measure_power.sh data/` — measures T2 energy efficiency
 
@@ -160,7 +161,7 @@ python3 master_check.py --prepare --tier 0 1 2 3
 Creates:
 - `data/<label>_A.npz`, `data/<label>_B.npz` — deterministic CSR matrices (same every run)
 - `data/refs/<label>_ref.npz` — dense `torch.mm` reference results
-- `results/run_gpu_tests.sh` — shell script that runs all 46 tests with error tracking
+- `results/run_gpu_tests.sh` — shell script that runs all 48 tests with error tracking
 
 ### Step 4 — Run all GPU tests
 
@@ -172,11 +173,11 @@ Creates:
 bash results/run_gpu_tests.sh
 ```
 
-The script runs all 46 tests sequentially. Individual failures (e.g., T3-tllm cusparse) are
+The script runs all 48 tests sequentially. Individual failures (e.g., T3-tllm cusparse) are
 caught with `if/else` and do not abort the script. Final line prints:
 `=== Run summary: N passed, M failed ===`
 
-Expected result: `44 passed, 2 failed` (the 2 failures are T3-tllm-s50 and T3-tllm-s70 cusparse — expected ALG3 overflow).
+Expected result: `45 passed, 3 failed` (3 failures are T3-tllm-s50, s70, s90 cusparse — all ALG3 overflow; output always dense).
 
 ### Step 5 — Validate correctness
 
@@ -186,11 +187,11 @@ python3 master_check.py --check --tier 0 1 2 3
 
 Expected result:
 ```
-Total: 46  PASS: 44  FAIL: 0  MISSING: 2
+Total: 48  PASS: 45  FAIL: 0  MISSING: 3
 ```
-(MISSING = T3-tllm-s50 cusparse and T3-tllm-s70 cusparse — both fail ALG3 int32 overflow)
+(MISSING = all 3 T3-tllm cusparse — ALG3 int32 overflow on 11.5M-entry dense output at every sparsity)
 
-If you see `FAIL` for any test other than these two, something is wrong.
+If you see `FAIL` for any non-tllm-cusparse test, something is wrong.
 
 ### Step 6 — Measure power efficiency (T2 only)
 
@@ -229,6 +230,7 @@ Expected result: 10 rows, no SKIP messages.
 | 768×3072 (GPT-2) | 90% | 15.07  | 1.64  | **9.2×** |
 | 2048×5632 (tllm) | 50% | ❌ ALG3 overflow | 269.71 | — |
 | 2048×5632 (tllm) | 70% | ❌ ALG3 overflow | 95.63  | — |
+| 2048×5632 (tllm) | 90% | ❌ ALG3 overflow | 84.61  | — |
 
 **T2 power efficiency:**
 
@@ -240,6 +242,20 @@ Expected result: 10 rows, no SKIP messages.
 | gpu_baseline | powerlaw | 90% | 0.0002 |
 
 GFLOPS formula: `2 × nnz_A × (nnz_B / rows_B) / (kernel_ms × 1e6)`
+
+### Large matrix boundary scan (A40, job 8366352, 2026-04-25)
+
+N=1024..6144 step 512 at four sparsity levels. Finds where cuSPARSE first beats naive.
+
+| Sparsity | cuSPARSE first wins at | OOM at |
+|---|---|---|
+| 90.0% | N = 3072 × 3072 | N = 5120 × 5120 |
+| 95.0% | N = 4096 × 4096 | No OOM (to N=6144) |
+| 99.0% | NEVER | — |
+| 99.9% | NEVER | — |
+
+At 99.9% sparsity, cuSPARSE is flat ~15ms regardless of N. Naive at same sparsity: 0.87–4.07ms.
+N=3072 at 99.9%: cuSPARSE 16ms vs naive 1.65ms → **9.7× slower**. See `large_matrix_job.out`.
 
 ---
 
@@ -309,7 +325,7 @@ instead of `./gpu_baseline`.
 | Issue | Symptom | Workaround |
 |---|---|---|
 | cuSPARSE OOM on T3-tllm with ALG1 | `CUSPARSE_STATUS_INSUFFICIENT_RESOURCES` at gpu_baseline.cu:89 | Use `./gpu_baseline_alg3` (compiled with `-DUSE_ALG3`) — auto-selected by `master_check.py` |
-| cuSPARSE ALG3 nnz=0 for T3-tllm | Clean exit(1): "cuSPARSE returned nnz=0 for non-trivial inputs" | Known library limitation (int32 overflow in work counters at 11.5M output entries). Naive kernel handles correctly. |
+| cuSPARSE ALG3 nnz=0 for T3-tllm | Clean exit(1): "cuSPARSE returned nnz=0 for non-trivial inputs" | Known library limitation (int32 overflow; output always 100% dense for tllm at any sparsity). Naive handles correctly. |
 | cuSPARSE slow at uniform-s50 | 1500+ ms on RTX 3060 (64.75 ms on L40S) | Expected: SPGEMM_DEFAULT allocates work buffers proportional to dense output. L40S faster due to bandwidth. |
 | Naive kernel slow on power-law | GFLOPS drops 30× vs uniform at same sparsity | Intentional — warp divergence from row-length imbalance is the phenomenon being studied |
 | GPU binary hangs in VS Code | Stuck at `[1/4] Loading NPZ...` or driver init | Run in standalone terminal; on WSL2 use `! <command>` prefix in Claude Code |

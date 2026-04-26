@@ -1,0 +1,158 @@
+==========================================
+SLURM_JOB_ID = 8364443
+SLURM_JOB_NODELIST = b18-17
+TMPDIR = /tmp/SLURM_8364443
+==========================================
+==========================================
+SLURM_JOB_ID = 8364443
+Node: b18-17.hpc.usc.edu
+GPU:  NVIDIA L40S, 46068 MiB
+CUDA: Cuda compilation tools, release 12.9, V12.9.86
+ncu:  NVIDIA (R) Nsight Compute Command Line Profiler
+==========================================
+
+Building for: sm_89
+rm -f env_check gpu_baseline gpu_baseline_alg3 naive_kernel
+nvcc -O3 -std=c++17 -arch=sm_89 -lineinfo -Wno-deprecated-gpu-targets env_check.cu -o env_check -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_89 -lineinfo -Wno-deprecated-gpu-targets gpu_baseline.cu csr_io.cpp -o gpu_baseline -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_89 -lineinfo -Wno-deprecated-gpu-targets naive_kernel.cu csr_io.cpp -o naive_kernel -lcusparse -lcudart -lz
+
+GPU: NVIDIA L40S  (sm_89)
+Memory: 45458 MiB
+cuSPARSE: OK  (version 12510)
+Environment check PASSED
+
+=== Preparing T2 data ===
+Free VRAM: 45458 MiB  (estimated — for command filtering)
+
+── Tier 2 ──
+  prepared: T2-uniform-s50  A=(1024, 1024) B=(1024, 1024)  nnz_A=523255 nnz_B=524696
+  prepared: T2-uniform-s70  A=(1024, 1024) B=(1024, 1024)  nnz_A=313959 nnz_B=314717
+  prepared: T2-uniform-s90  A=(1024, 1024) B=(1024, 1024)  nnz_A=104747 nnz_B=104994
+  prepared: T2-powerlaw-s70  A=(1024, 1024) B=(1024, 1024)  nnz_A=57134 nnz_B=18316
+  prepared: T2-powerlaw-s90  A=(1024, 1024) B=(1024, 1024)  nnz_A=16079 nnz_B=6584
+
+──────────────────────────────────────────────────────────────────────
+GPU commands to run (standalone terminal or SLURM job):
+──────────────────────────────────────────────────────────────────────
+./gpu_baseline data/T2-uniform-s50_A.npz data/T2-uniform-s50_B.npz results/T2-uniform-s50_cusparse_out.npz   # est=176MB  
+./naive_kernel data/T2-uniform-s50_A.npz data/T2-uniform-s50_B.npz results/T2-uniform-s50_naive_out.npz   # est=140MB  
+./gpu_baseline data/T2-uniform-s70_A.npz data/T2-uniform-s70_B.npz results/T2-uniform-s70_cusparse_out.npz   # est=156MB  
+./naive_kernel data/T2-uniform-s70_A.npz data/T2-uniform-s70_B.npz results/T2-uniform-s70_naive_out.npz   # est=136MB  
+./gpu_baseline data/T2-uniform-s90_A.npz data/T2-uniform-s90_B.npz results/T2-uniform-s90_cusparse_out.npz   # est=137MB  
+./naive_kernel data/T2-uniform-s90_A.npz data/T2-uniform-s90_B.npz results/T2-uniform-s90_naive_out.npz   # est=133MB  
+./gpu_baseline data/T2-powerlaw-s70_A.npz data/T2-powerlaw-s70_B.npz results/T2-powerlaw-s70_cusparse_out.npz   # est=156MB  
+./naive_kernel data/T2-powerlaw-s70_A.npz data/T2-powerlaw-s70_B.npz results/T2-powerlaw-s70_naive_out.npz   # est=136MB  
+./gpu_baseline data/T2-powerlaw-s90_A.npz data/T2-powerlaw-s90_B.npz results/T2-powerlaw-s90_cusparse_out.npz   # est=137MB  
+./naive_kernel data/T2-powerlaw-s90_A.npz data/T2-powerlaw-s90_B.npz results/T2-powerlaw-s90_naive_out.npz   # est=133MB  
+
+Shell script written to: results/run_gpu_tests.sh
+Run it with:  bash results/run_gpu_tests.sh
+
+=== Checking ncu profiling permissions ===
+
+ERROR: ncu profiling blocked.
+  This is usually NVreg_RestrictProfilingToAdminUsers=1 on this node.
+  Email hpc@usc.edu with subject:
+    'NVreg_RestrictProfilingToAdminUsers request — job 8364443'
+
+  Falling back: running kernels without profiling to confirm binaries work.
+>>> [WARMUP] Initializing CUDA driver...
+GPU: NVIDIA L40S  (sm_89)
+Memory: 45458 MiB
+cuSPARSE: OK  (version 12510)
+Environment check PASSED
+>>> [WARMUP] Done.
+
+
+========================================
+[1/10] T2-uniform-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (11 ms)  A=1024x1024 nnz=523255  B=1024x1024 nnz=524696
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (184 ms)  C=1024x1024 nnz=1048576  kernel=184.27ms  2.91 GFLOPS
+  [4/4] Saving output...          (87 ms)  -> results/T2-uniform-s50_cusparse_out.npz
+  TOTAL: 430 ms
+
+========================================
+[2/10] T2-uniform-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (7 ms)  A=1024x1024 nnz=523255  B=1024x1024 nnz=524696  scratch=4MiB
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (9 ms)  C=1024x1024 nnz=1048576  kernel=9.01ms  59.51 GFLOPS
+  [4/4] Saving output...          (87 ms)  -> results/T2-uniform-s50_naive_out.npz
+  TOTAL: 253 ms
+
+========================================
+[3/10] T2-uniform-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (7 ms)  A=1024x1024 nnz=313959  B=1024x1024 nnz=314717
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (27 ms)  C=1024x1024 nnz=1048576  kernel=26.70ms  7.23 GFLOPS
+  [4/4] Saving output...          (87 ms)  -> results/T2-uniform-s70_cusparse_out.npz
+  TOTAL: 267 ms
+
+========================================
+[4/10] T2-uniform-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (7 ms)  A=1024x1024 nnz=313959  B=1024x1024 nnz=314717  scratch=4MiB
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (4 ms)  C=1024x1024 nnz=1048576  kernel=3.89ms  49.58 GFLOPS
+  [4/4] Saving output...          (92 ms)  -> results/T2-uniform-s70_naive_out.npz
+  TOTAL: 250 ms
+
+========================================
+[5/10] T2-uniform-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (3 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.11ms  1.52 GFLOPS
+  [4/4] Saving output...          (85 ms)  -> results/T2-uniform-s90_cusparse_out.npz
+  TOTAL: 249 ms
+
+========================================
+[6/10] T2-uniform-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (3 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=1048524  kernel=1.17ms  18.37 GFLOPS
+  [4/4] Saving output...          (88 ms)  -> results/T2-uniform-s90_naive_out.npz
+  TOTAL: 238 ms
+
+========================================
+[7/10] T2-powerlaw-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=57134  B=1024x1024 nnz=18316
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=206841  kernel=13.50ms  0.15 GFLOPS
+  [4/4] Saving output...          (20 ms)  -> results/T2-powerlaw-s70_cusparse_out.npz
+  TOTAL: 188 ms
+
+========================================
+[8/10] T2-powerlaw-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=57134  B=1024x1024 nnz=18316  scratch=4MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=206841  kernel=1.24ms  1.65 GFLOPS
+  [4/4] Saving output...          (20 ms)  -> results/T2-powerlaw-s70_naive_out.npz
+  TOTAL: 175 ms
+
+========================================
+[9/10] T2-powerlaw-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=16079  B=1024x1024 nnz=6584
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (13 ms)  C=1024x1024 nnz=31203  kernel=13.08ms  0.02 GFLOPS
+  [4/4] Saving output...          (4 ms)  -> results/T2-powerlaw-s90_cusparse_out.npz
+  TOTAL: 168 ms
+
+========================================
+[10/10] T2-powerlaw-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=16079  B=1024x1024 nnz=6584  scratch=4MiB
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=31203  kernel=0.86ms  0.24 GFLOPS
+  [4/4] Saving output...          (4 ms)  -> results/T2-powerlaw-s90_naive_out.npz
+  TOTAL: 156 ms
+
+=== Run summary: 10 passed, 0 failed ===

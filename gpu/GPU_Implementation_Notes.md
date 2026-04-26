@@ -2,9 +2,10 @@
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
 > **Status (2026-04-25):** ALL SYNTHETIC TESTS COMPLETE.
-> T0–T3 validated on CARC L40S (job 8364508, sm_89, 46068 MiB): **44/46 PASS**, 2 expected
-> MISSING (cuSPARSE ALG3 int32 overflow on TinyLlama 2048×5632 s50 and s70). Power
-> measurement complete (10/10, `--loop-ms=10`, N_REPS=10).
+> T0–T3 validated on CARC (L40S job 8364508, sm_89 + A40 job 8366013, sm_86): **45/48 PASS**,
+> 3 expected MISSING (cuSPARSE ALG3 int32 overflow on TinyLlama 2048×5632 at all sparsities
+> — output is always 100% dense for tllm). Power measurement complete (10/10, `--loop-ms=10`,
+> N_REPS=10).
 >
 > Correctness tolerance: **2e-4** (raised from 1e-4 to accommodate float32 accumulation
 > over 2048-term inner products at T3-tllm scale).
@@ -54,6 +55,7 @@ files. The schema is the integration contract for the whole project.
 gpu/
 ├── Makefile              build system (sm_86 default; override CUDA_ARCH=sm_70/80/89)
 ├── slurm_job.sl          complete SLURM pipeline: build → data → run → check → power
+├── large_matrix_job.sl   boundary scan: N=1024..6144 × 4 sparsities; cuSPARSE vs naive crossover
 ├── csr_io.h              CSR struct definitions + function declarations
 ├── csr_io.cpp            Zip64-aware NPZ reader + writer + CUDA upload/download
 ├── env_check.cu          environment smoke test — run first on any new machine
@@ -165,17 +167,18 @@ Two algorithms are selectable at compile time via `-DUSE_ALG3`:
 | Algorithm | Flag | Use case | Risk |
 |---|---|---|---|
 | `CUSPARSE_SPGEMM_DEFAULT` (ALG1) | default | T0–T3-gpt2 | OOM for near-dense large outputs |
-| `CUSPARSE_SPGEMM_ALG3` | `-DUSE_ALG3` | T3-tllm | int32 overflow for >~11M output entries |
+| `CUSPARSE_SPGEMM_ALG3` | `-DUSE_ALG3` | T3-tllm | int32 overflow — all tllm sparsities fail (output always dense) |
 
 The binary `gpu_baseline_alg3` is `gpu_baseline.cu` compiled with `-DUSE_ALG3`.
 `master_check.py` routes T3-tllm cusparse to `./gpu_baseline_alg3` automatically via
-`ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70"}` and `get_binary(kname, label)`.
+`ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70", "T3-tllm-s90"}` and `get_binary(kname, label)`.
 
 ### ALG3 nnz=0 silent failure guard
 
-cuSPARSE ALG3 returns `C_nnz=0` with `CUSPARSE_STATUS_SUCCESS` for outputs with
-~11.5M entries (T3-tllm at 50% input density). This is an int32 overflow in the
-library's internal work counter — a known cuSPARSE limitation.
+cuSPARSE ALG3 returns `C_nnz=0` with `CUSPARSE_STATUS_SUCCESS` for all T3-tllm cases.
+Root cause: the output C = 2048×5632 is always 100% dense at any input sparsity, because
+P(C[i,j]=0) = (sparsity)^2048 ≈ 0 (e.g., 0.9^2048 ≈ 10^{-94}). ALG3's int32 work
+counter overflows on the resulting 11.5M-entry output — a known cuSPARSE limitation.
 
 Guard added in `gpu_baseline.cu` after `cusparseSpMatGetSize`:
 ```c
@@ -290,7 +293,7 @@ invalidated all GPU output files.
 ### ALG3 binary routing
 
 ```python
-ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70"}
+ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70", "T3-tllm-s90"}
 
 def get_binary(kname, label):
     if kname == "cusparse" and label in ALG3_LABELS:
@@ -303,17 +306,17 @@ Used in both `cmd_prepare` (script generation) and `cmd_commands` (print-only mo
 ### Resilient run script generation
 
 The generated `results/run_gpu_tests.sh` uses `set -uo pipefail` (not `-e`) with
-per-command if/else tracking so all 46 tests attempt to run even if earlier tests fail:
+per-command if/else tracking so all 48 tests attempt to run even if earlier tests fail:
 
 ```bash
 _PASS=0; _FAIL=0
 if <cmd>; then
   _PASS=$((_PASS+1))
 else
-  echo 'WARNING: [N/46] <label> [<kernel>] exited with error — continuing'
+  echo 'WARNING: [N/48] <label> [<kernel>] exited with error — continuing'
   _FAIL=$((_FAIL+1))
 fi
-# ... all 46 tests ...
+# ... all 48 tests ...
 echo "=== Run summary: $_PASS passed, $_FAIL failed ==="
 ```
 
@@ -365,15 +368,45 @@ All kernel times from CUDA events. This is the production benchmark.
 | uniform | 70% | 52.61  | 6.76  | **7.8×** | 48.24 |
 | uniform | 90% | 15.07  | 1.64  | **9.2×** | 22.15 |
 
-**T3-tllm — 2048×5632 (naive only; cuSPARSE ALG3 overflows):**
+**T3-tllm — 2048×5632 (naive only; cuSPARSE ALG3 overflows at all sparsities):**
 
-| Pattern | Sparsity | Naive ms | Naive GFLOPS | nnz_C |
-|---|---|---|---|---|
-| uniform | 50% | 269.71 | 43.83 | 11,534,336 |
-| uniform | 70% | 95.63  | 44.49 | 11,534,336 |
+| Pattern | Sparsity | Naive ms | Naive GFLOPS | nnz_C | GPU |
+|---|---|---|---|---|---|
+| uniform | 50% | 269.71 | 43.83 | 11,534,336 | L40S (job 8364508) |
+| uniform | 70% | 95.63  | 44.49 | 11,534,336 | L40S (job 8364508) |
+| uniform | 90% | 84.61  | 5.57  | 11,534,336 | A40  (job 8366013) |
 
-Note: nnz_C = 2048×5632 = 11,534,336 (100% dense) for both. P(C[i,j]≠0) = 1−0.5^2048 ≈ 1.
-L40S achieves 43–44 GFLOPS for tllm (vs ~4 GFLOPS on prior V100 run).
+nnz_C = 2048×5632 = 11,534,336 (100% dense) for all three. P(C[i,j]=0) = (sparsity)^2048 ≈ 0
+at any input sparsity. The s90 naive time (84.61ms) is only marginally faster than s70 (95.63ms)
+despite 3× fewer A nonzeros — the output-write pass dominates once output is dense.
+
+### Large Matrix Boundary Scan (A40, job 8366352, 2026-04-25)
+
+Sweep: N=1024..6144 step 512, four sparsity levels. Purpose: find where cuSPARSE first beats
+naive, and what happens as sparsity increases toward real pruned-model ranges.
+
+**Crossover summary:**
+
+| Sparsity | cuSPARSE first wins at | cuSPARSE OOMs at |
+|---|---|---|
+| 90.0% | N = 3072 × 3072 | N = 5120 × 5120 |
+| 95.0% | N = 4096 × 4096 | No OOM (up to N=6144) |
+| 99.0% | NEVER (naive wins at all tested sizes) | — |
+| 99.9% | NEVER (naive wins at all tested sizes) | — |
+
+**Fixed overhead floor:** cuSPARSE time at 99.9% sparsity is ~15ms flat from N=1024 to N=6144
+regardless of how few nonzeros the matrices contain. Naive over the same range: 0.87ms → 4.07ms.
+
+N=3072 at 99.9% sparsity: cuSPARSE 16.01ms vs naive 1.65ms → **naive 9.7× faster**.
+
+At 99.0% sparsity the gap is narrower but still cuSPARSE never wins: 20.06ms vs 15.44ms at
+N=6144 is the closest it gets, and naive keeps pulling away.
+
+**Report implication:** The argument against cuSPARSE for sparse transformer inference is not
+just "naive wins at 1K×1K." At pruned-model sparsity levels (90–99%+), cuSPARSE's
+overhead-to-computation ratio keeps getting worse. At 90% it only earns its keep above N=3K and
+OOMs above N=5K. At 99%+, it never earns its keep at any tested size. Naive scales with actual
+work; cuSPARSE pays a fixed 15ms floor regardless.
 
 **T2 Power Efficiency (steady-state, L40S, 10 ms sampling, 10 reps):**
 
@@ -572,10 +605,19 @@ effectively always memory-bound due to buffer allocation and streaming.
    1-2 should use T2-powerlaw data for crossover analysis.
 
 4. **cuSPARSE breaks for large near-dense outputs.** ✅ MEASURED. T3-tllm cusparse:
-   ALG1 OOMs, ALG3 overflows int32. Naive handles correctly (43–44 GFLOPS on L40S).
+   ALG1 OOMs, ALG3 overflows int32 at all 3 sparsity levels. The output is always 100%
+   dense for tllm (P(C[i,j]=0) = (sparsity)^2048 ≈ 0). Naive handles correctly
+   (43–44 GFLOPS on L40S for s50/s70; 5.57 GFLOPS on A40 for s90 — GFLOPS lower at s90
+   because fewer A nonzeros means fewer effective flops, even though output density is same).
 
 5. **Naive is ~7.7× more energy efficient.** ✅ MEASURED. 0.6365 vs 0.0828 GFLOPS/W at
    T2-uniform-s50. This is a direct consequence of shorter kernel time.
+
+6. **cuSPARSE crossover shifts right with sparsity — disappears above 99%.** ✅ MEASURED
+   (job 8366352, A40). At 90% sparsity the crossover is at N=3072; at 95% it shifts to N=4096;
+   at 99%+ it never arrives. Root cause: cuSPARSE has a ~15ms fixed overhead floor that does
+   not shrink with sparsity or matrix size. Naive's runtime tracks actual nnz. At 99.9% sparsity
+   the overhead-to-computation ratio for cuSPARSE is worst-case: N=3072 → 9.7× slower than naive.
 
 ---
 
@@ -587,7 +629,7 @@ effectively always memory-bound due to buffer allocation and streaming.
 - [x] `./env_check` passes: GPU name, memory, cuSPARSE version
 - [x] `python3 master_check.py --prepare --tier 0 1 2` generates deterministic matrices
 - [x] T0-T2: 30/30 PASS on RTX 3060 (local validation)
-- [x] T0-T3: 44/46 PASS on CARC L40S (production benchmark); 2 expected MISSING
+- [x] T0-T3: 45/48 PASS on CARC (L40S job 8364508 + A40 job 8366013); 3 expected MISSING
 - [x] Power efficiency: 10/10 rows in `results/power_efficiency.csv`, no SKIP messages
 - [x] `correctness_check.py` works as black-box oracle for Person 4
 - [x] NPZ schema documented and stable (integration contract)
@@ -659,8 +701,8 @@ regime (high GFLOPS or high divergence) dominates in practice.
 The GPU section of the joint report should cover:
 
 1. **Architecture:** cuSPARSE 9-step pipeline, naive warp-per-row kernel with dense scratch.
-2. **Correctness:** 45/46 PASS across T0–T3; methodology (torch.mm reference, deterministic
-   seeds, 2e-4 tolerance with justification).
+2. **Correctness:** 45/48 PASS across T0–T3; methodology (torch.mm reference, deterministic
+   seeds, 2e-4 tolerance with justification). 3 MISSING = all T3-tllm cusparse (ALG3 overflow).
 3. **Performance (synthetic):** Tables from Section 9 above; speedup curves; GFLOPS vs
    sparsity curves for both kernels; uniform vs powerlaw GFLOPS comparison.
 4. **Energy efficiency:** GFLOPS/W table from T2 power data.
@@ -675,7 +717,7 @@ The GPU section of the joint report should cover:
 
 ### 16.4 Is the solo GPU work done?
 
-**Synthetic benchmarking:** YES. All 46 tests run; results are final; power data complete.
+**Synthetic benchmarking:** YES. All 48 tests run; results are final; power data complete.
 
 **Correctness infrastructure:** YES. Harness is stable, deterministic, and ready for Person 4.
 

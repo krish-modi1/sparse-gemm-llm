@@ -1,17 +1,11 @@
 local/
 .claude/
 
-# Compiled CUDA binaries                                                                           
-gpu/*.o                                                                                            
-gpu/*.out                                                                                          
+# Compiled CUDA binaries
+gpu/*.o                                                                                          
 gpu/gpu_baseline                                                             
 gpu/naive_kernel                                                                                   
-gpu/env_check
-                                                                                                    
-# SLURM output files                                                                               
-*.out
-*.err
-slurm-*.out                                                                                        
+gpu/env_check                                                                                                                                                        
                                                                             
 # Result .npz files (generated, not source)                                                        
 gpu/results/*.npz

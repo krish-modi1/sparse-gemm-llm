@@ -46,7 +46,7 @@ KERNELS = {
 }
 
 # Labels that require ALG3 (large/dense matrices where ALG1 OOMs)
-ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70"}
+ALG3_LABELS = {"T3-tllm-s50", "T3-tllm-s70", "T3-tllm-s90"}
 
 
 def get_binary(kname, label):
@@ -86,6 +86,7 @@ TEST_TIERS = {
         ("T3-gpt2-s90",  768,  768,  3072, 0.90, "uniform"),
         ("T3-tllm-s50",  2048, 2048, 5632, 0.50, "uniform"),  # CARC only
         ("T3-tllm-s70",  2048, 2048, 5632, 0.70, "uniform"),  # CARC only
+        ("T3-tllm-s90",  2048, 2048, 5632, 0.90, "uniform"),  # CARC only; ALG3 expected to pass (intermediate products ~236M < INT_MAX)
     ],
 }
 

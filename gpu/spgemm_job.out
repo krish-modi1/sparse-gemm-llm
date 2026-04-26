@@ -1,0 +1,623 @@
+==========================================
+SLURM_JOB_ID = 8366013
+SLURM_JOB_NODELIST = b04-09
+TMPDIR = /tmp/SLURM_8366013
+==========================================
+Node: b04-09.hpc.usc.edu
+GPU:  NVIDIA A40, 46068 MiB
+CUDA: Cuda compilation tools, release 12.9, V12.9.86
+
+Detected GPU compute capability: 86 → sm_86
+
+=== Build (sm_86) ===
+rm -f env_check gpu_baseline gpu_baseline_alg3 naive_kernel
+nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets env_check.cu -o env_check -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets gpu_baseline.cu csr_io.cpp -o gpu_baseline -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets naive_kernel.cu csr_io.cpp -o naive_kernel -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets -DUSE_ALG3 gpu_baseline.cu csr_io.cpp -o gpu_baseline_alg3 -lcusparse -lcudart -lz
+
+=== Smoke test ===
+GPU: NVIDIA A40  (sm_86)
+Memory: 45488 MiB
+cuSPARSE: OK  (version 12510)
+Environment check PASSED
+
+=== Prepare test data (T0-T3) ===
+Free VRAM: 45489 MiB  (estimated — for command filtering)
+
+── Tier 0 ──
+  prepared: T0-uniform-s50  A=(64, 64) B=(64, 64)  nnz_A=2060 nnz_B=2107
+  prepared: T0-uniform-s70  A=(64, 64) B=(64, 64)  nnz_A=1249 nnz_B=1240
+  prepared: T0-uniform-s90  A=(64, 64) B=(64, 64)  nnz_A=456 nnz_B=419
+  prepared: T0-near-dense  A=(64, 64) B=(64, 64)  nnz_A=3698 nnz_B=3642
+  prepared: T0-near-empty  A=(64, 64) B=(64, 64)  nnz_A=40 nnz_B=35
+── Tier 1 ──
+  prepared: T1-uniform-s50  A=(256, 256) B=(256, 256)  nnz_A=32897 nnz_B=32581
+  prepared: T1-uniform-s70  A=(256, 256) B=(256, 256)  nnz_A=19763 nnz_B=19739
+  prepared: T1-uniform-s90  A=(256, 256) B=(256, 256)  nnz_A=6642 nnz_B=6536
+  prepared: T1-powerlaw-s70  A=(256, 256) B=(256, 256)  nnz_A=957 nnz_B=6326
+  prepared: T1-powerlaw-s90  A=(256, 256) B=(256, 256)  nnz_A=293 nnz_B=696
+── Tier 2 ──
+  prepared: T2-uniform-s50  A=(1024, 1024) B=(1024, 1024)  nnz_A=523255 nnz_B=524696
+  prepared: T2-uniform-s70  A=(1024, 1024) B=(1024, 1024)  nnz_A=313959 nnz_B=314717
+  prepared: T2-uniform-s90  A=(1024, 1024) B=(1024, 1024)  nnz_A=104747 nnz_B=104994
+  prepared: T2-powerlaw-s70  A=(1024, 1024) B=(1024, 1024)  nnz_A=57134 nnz_B=18316
+  prepared: T2-powerlaw-s90  A=(1024, 1024) B=(1024, 1024)  nnz_A=16079 nnz_B=6584
+── Tier 3 ──
+  prepared: T3-vit-s50  A=(768, 768) B=(768, 768)  nnz_A=295036 nnz_B=295101
+  prepared: T3-vit-s70  A=(768, 768) B=(768, 768)  nnz_A=176402 nnz_B=176768
+  prepared: T3-vit-s90  A=(768, 768) B=(768, 768)  nnz_A=58914 nnz_B=59010
+  prepared: T3-gpt2-s50  A=(768, 768) B=(768, 3072)  nnz_A=295665 nnz_B=1180085
+  prepared: T3-gpt2-s70  A=(768, 768) B=(768, 3072)  nnz_A=177090 nnz_B=707421
+  prepared: T3-gpt2-s90  A=(768, 768) B=(768, 3072)  nnz_A=58991 nnz_B=235960
+  prepared: T3-tllm-s50  A=(2048, 2048) B=(2048, 5632)  nnz_A=2099164 nnz_B=5766340
+  prepared: T3-tllm-s70  A=(2048, 2048) B=(2048, 5632)  nnz_A=1257814 nnz_B=3463516
+  prepared: T3-tllm-s90  A=(2048, 2048) B=(2048, 5632)  nnz_A=418953 nnz_B=1152166
+
+──────────────────────────────────────────────────────────────────────
+GPU commands to run (standalone terminal or SLURM job):
+──────────────────────────────────────────────────────────────────────
+./gpu_baseline data/T0-uniform-s50_A.npz data/T0-uniform-s50_B.npz results/T0-uniform-s50_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T0-uniform-s50_A.npz data/T0-uniform-s50_B.npz results/T0-uniform-s50_naive_out.npz   # est=128MB  
+./gpu_baseline data/T0-uniform-s70_A.npz data/T0-uniform-s70_B.npz results/T0-uniform-s70_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T0-uniform-s70_A.npz data/T0-uniform-s70_B.npz results/T0-uniform-s70_naive_out.npz   # est=128MB  
+./gpu_baseline data/T0-uniform-s90_A.npz data/T0-uniform-s90_B.npz results/T0-uniform-s90_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T0-uniform-s90_A.npz data/T0-uniform-s90_B.npz results/T0-uniform-s90_naive_out.npz   # est=128MB  
+./gpu_baseline data/T0-near-dense_A.npz data/T0-near-dense_B.npz results/T0-near-dense_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T0-near-dense_A.npz data/T0-near-dense_B.npz results/T0-near-dense_naive_out.npz   # est=128MB  
+./gpu_baseline data/T0-near-empty_A.npz data/T0-near-empty_B.npz results/T0-near-empty_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T0-near-empty_A.npz data/T0-near-empty_B.npz results/T0-near-empty_naive_out.npz   # est=128MB  
+./gpu_baseline data/T1-uniform-s50_A.npz data/T1-uniform-s50_B.npz results/T1-uniform-s50_cusparse_out.npz   # est=131MB  
+./naive_kernel data/T1-uniform-s50_A.npz data/T1-uniform-s50_B.npz results/T1-uniform-s50_naive_out.npz   # est=128MB  
+./gpu_baseline data/T1-uniform-s70_A.npz data/T1-uniform-s70_B.npz results/T1-uniform-s70_cusparse_out.npz   # est=129MB  
+./naive_kernel data/T1-uniform-s70_A.npz data/T1-uniform-s70_B.npz results/T1-uniform-s70_naive_out.npz   # est=128MB  
+./gpu_baseline data/T1-uniform-s90_A.npz data/T1-uniform-s90_B.npz results/T1-uniform-s90_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T1-uniform-s90_A.npz data/T1-uniform-s90_B.npz results/T1-uniform-s90_naive_out.npz   # est=128MB  
+./gpu_baseline data/T1-powerlaw-s70_A.npz data/T1-powerlaw-s70_B.npz results/T1-powerlaw-s70_cusparse_out.npz   # est=129MB  
+./naive_kernel data/T1-powerlaw-s70_A.npz data/T1-powerlaw-s70_B.npz results/T1-powerlaw-s70_naive_out.npz   # est=128MB  
+./gpu_baseline data/T1-powerlaw-s90_A.npz data/T1-powerlaw-s90_B.npz results/T1-powerlaw-s90_cusparse_out.npz   # est=128MB  
+./naive_kernel data/T1-powerlaw-s90_A.npz data/T1-powerlaw-s90_B.npz results/T1-powerlaw-s90_naive_out.npz   # est=128MB  
+./gpu_baseline data/T2-uniform-s50_A.npz data/T2-uniform-s50_B.npz results/T2-uniform-s50_cusparse_out.npz   # est=176MB  
+./naive_kernel data/T2-uniform-s50_A.npz data/T2-uniform-s50_B.npz results/T2-uniform-s50_naive_out.npz   # est=140MB  
+./gpu_baseline data/T2-uniform-s70_A.npz data/T2-uniform-s70_B.npz results/T2-uniform-s70_cusparse_out.npz   # est=156MB  
+./naive_kernel data/T2-uniform-s70_A.npz data/T2-uniform-s70_B.npz results/T2-uniform-s70_naive_out.npz   # est=136MB  
+./gpu_baseline data/T2-uniform-s90_A.npz data/T2-uniform-s90_B.npz results/T2-uniform-s90_cusparse_out.npz   # est=137MB  
+./naive_kernel data/T2-uniform-s90_A.npz data/T2-uniform-s90_B.npz results/T2-uniform-s90_naive_out.npz   # est=133MB  
+./gpu_baseline data/T2-powerlaw-s70_A.npz data/T2-powerlaw-s70_B.npz results/T2-powerlaw-s70_cusparse_out.npz   # est=156MB  
+./naive_kernel data/T2-powerlaw-s70_A.npz data/T2-powerlaw-s70_B.npz results/T2-powerlaw-s70_naive_out.npz   # est=136MB  
+./gpu_baseline data/T2-powerlaw-s90_A.npz data/T2-powerlaw-s90_B.npz results/T2-powerlaw-s90_cusparse_out.npz   # est=137MB  
+./naive_kernel data/T2-powerlaw-s90_A.npz data/T2-powerlaw-s90_B.npz results/T2-powerlaw-s90_naive_out.npz   # est=133MB  
+./gpu_baseline data/T3-vit-s50_A.npz data/T3-vit-s50_B.npz results/T3-vit-s50_cusparse_out.npz   # est=155MB  
+./naive_kernel data/T3-vit-s50_A.npz data/T3-vit-s50_B.npz results/T3-vit-s50_naive_out.npz   # est=134MB  
+./gpu_baseline data/T3-vit-s70_A.npz data/T3-vit-s70_B.npz results/T3-vit-s70_cusparse_out.npz   # est=144MB  
+./naive_kernel data/T3-vit-s70_A.npz data/T3-vit-s70_B.npz results/T3-vit-s70_naive_out.npz   # est=132MB  
+./gpu_baseline data/T3-vit-s90_A.npz data/T3-vit-s90_B.npz results/T3-vit-s90_cusparse_out.npz   # est=133MB  
+./naive_kernel data/T3-vit-s90_A.npz data/T3-vit-s90_B.npz results/T3-vit-s90_naive_out.npz   # est=131MB  
+./gpu_baseline data/T3-gpt2-s50_A.npz data/T3-gpt2-s50_B.npz results/T3-gpt2-s50_cusparse_out.npz   # est=195MB  
+./naive_kernel data/T3-gpt2-s50_A.npz data/T3-gpt2-s50_B.npz results/T3-gpt2-s50_naive_out.npz   # est=148MB  
+./gpu_baseline data/T3-gpt2-s70_A.npz data/T3-gpt2-s70_B.npz results/T3-gpt2-s70_cusparse_out.npz   # est=168MB  
+./naive_kernel data/T3-gpt2-s70_A.npz data/T3-gpt2-s70_B.npz results/T3-gpt2-s70_naive_out.npz   # est=143MB  
+./gpu_baseline data/T3-gpt2-s90_A.npz data/T3-gpt2-s90_B.npz results/T3-gpt2-s90_cusparse_out.npz   # est=141MB  
+./naive_kernel data/T3-gpt2-s90_A.npz data/T3-gpt2-s90_B.npz results/T3-gpt2-s90_naive_out.npz   # est=139MB  
+./gpu_baseline_alg3 data/T3-tllm-s50_A.npz data/T3-tllm-s50_B.npz results/T3-tllm-s50_cusparse_out.npz   # est=488MB  
+./naive_kernel data/T3-tllm-s50_A.npz data/T3-tllm-s50_B.npz results/T3-tllm-s50_naive_out.npz   # est=232MB  
+./gpu_baseline_alg3 data/T3-tllm-s70_A.npz data/T3-tllm-s70_B.npz results/T3-tllm-s70_cusparse_out.npz   # est=344MB  
+./naive_kernel data/T3-tllm-s70_A.npz data/T3-tllm-s70_B.npz results/T3-tllm-s70_naive_out.npz   # est=208MB  
+./gpu_baseline_alg3 data/T3-tllm-s90_A.npz data/T3-tllm-s90_B.npz results/T3-tllm-s90_cusparse_out.npz   # est=200MB  
+./naive_kernel data/T3-tllm-s90_A.npz data/T3-tllm-s90_B.npz results/T3-tllm-s90_naive_out.npz   # est=184MB  
+
+Shell script written to: results/run_gpu_tests.sh
+Run it with:  bash results/run_gpu_tests.sh
+
+=== Run GPU kernels ===
+>>> [WARMUP] Initializing CUDA driver...
+GPU: NVIDIA A40  (sm_86)
+Memory: 45488 MiB
+cuSPARSE: OK  (version 12510)
+Environment check PASSED
+>>> [WARMUP] Done.
+
+
+========================================
+[1/48] T0-uniform-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=2060  B=64x64 nnz=2107
+  [2/4] Uploading to GPU...       (171 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=64x64 nnz=4096  kernel=14.94ms  0.01 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s50_cusparse_out.npz
+  TOTAL: 188 ms
+
+========================================
+[2/48] T0-uniform-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=2060  B=64x64 nnz=2107  scratch=0MiB
+  [2/4] Uploading to GPU...       (160 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=64x64 nnz=4096  kernel=0.58ms  0.24 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s50_naive_out.npz
+  TOTAL: 162 ms
+
+========================================
+[3/48] T0-uniform-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=1249  B=64x64 nnz=1240
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=64x64 nnz=4086  kernel=15.15ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s70_cusparse_out.npz
+  TOTAL: 172 ms
+
+========================================
+[4/48] T0-uniform-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=1249  B=64x64 nnz=1240  scratch=0MiB
+  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=64x64 nnz=4086  kernel=0.54ms  0.09 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s70_naive_out.npz
+  TOTAL: 170 ms
+
+========================================
+[5/48] T0-uniform-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=456  B=64x64 nnz=419
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=64x64 nnz=2174  kernel=15.31ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s90_cusparse_out.npz
+  TOTAL: 172 ms
+
+========================================
+[6/48] T0-uniform-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=456  B=64x64 nnz=419  scratch=0MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=64x64 nnz=2174  kernel=0.54ms  0.01 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-uniform-s90_naive_out.npz
+  TOTAL: 156 ms
+
+========================================
+[7/48] T0-near-dense [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=3698  B=64x64 nnz=3642
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (16 ms)  C=64x64 nnz=4096  kernel=15.70ms  0.03 GFLOPS
+  [4/4] Saving output...          (6 ms)  -> results/T0-near-dense_cusparse_out.npz
+  TOTAL: 175 ms
+
+========================================
+[8/48] T0-near-dense [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=3698  B=64x64 nnz=3642  scratch=0MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=64x64 nnz=4096  kernel=0.58ms  0.72 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-near-dense_naive_out.npz
+  TOTAL: 156 ms
+
+========================================
+[9/48] T0-near-empty [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=40  B=64x64 nnz=35
+  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=64x64 nnz=23  kernel=14.97ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-near-empty_cusparse_out.npz
+  TOTAL: 182 ms
+
+========================================
+[10/48] T0-near-empty [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=64x64 nnz=40  B=64x64 nnz=35  scratch=0MiB
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=64x64 nnz=23  kernel=0.56ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T0-near-empty_naive_out.npz
+  TOTAL: 156 ms
+
+========================================
+[11/48] T1-uniform-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=256x256 nnz=32897  B=256x256 nnz=32581
+  [2/4] Uploading to GPU...       (152 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=256x256 nnz=65536  kernel=14.86ms  0.56 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s50_cusparse_out.npz
+  TOTAL: 175 ms
+
+========================================
+[12/48] T1-uniform-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=32897  B=256x256 nnz=32581  scratch=0MiB
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=256x256 nnz=65536  kernel=0.74ms  11.26 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s50_naive_out.npz
+  TOTAL: 164 ms
+
+========================================
+[13/48] T1-uniform-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=19763  B=256x256 nnz=19739
+  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=256x256 nnz=65536  kernel=14.32ms  0.21 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s70_cusparse_out.npz
+  TOTAL: 192 ms
+
+========================================
+[14/48] T1-uniform-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=19763  B=256x256 nnz=19739  scratch=0MiB
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=256x256 nnz=65536  kernel=0.63ms  4.86 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s70_naive_out.npz
+  TOTAL: 164 ms
+
+========================================
+[15/48] T1-uniform-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=6642  B=256x256 nnz=6536
+  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=256x256 nnz=60829  kernel=15.27ms  0.02 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s90_cusparse_out.npz
+  TOTAL: 193 ms
+
+========================================
+[16/48] T1-uniform-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=6642  B=256x256 nnz=6536  scratch=0MiB
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=256x256 nnz=60829  kernel=0.58ms  0.58 GFLOPS
+  [4/4] Saving output...          (7 ms)  -> results/T1-uniform-s90_naive_out.npz
+  TOTAL: 162 ms
+
+========================================
+[17/48] T1-powerlaw-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=957  B=256x256 nnz=6326
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=256x256 nnz=2224  kernel=14.84ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T1-powerlaw-s70_cusparse_out.npz
+  TOTAL: 170 ms
+
+========================================
+[18/48] T1-powerlaw-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=957  B=256x256 nnz=6326  scratch=0MiB
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=256x256 nnz=2224  kernel=0.69ms  0.07 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T1-powerlaw-s70_naive_out.npz
+  TOTAL: 160 ms
+
+========================================
+[19/48] T1-powerlaw-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=293  B=256x256 nnz=696
+  [2/4] Uploading to GPU...       (158 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=256x256 nnz=270  kernel=15.20ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T1-powerlaw-s90_cusparse_out.npz
+  TOTAL: 175 ms
+
+========================================
+[20/48] T1-powerlaw-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=256x256 nnz=293  B=256x256 nnz=696  scratch=0MiB
+  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=256x256 nnz=270  kernel=0.62ms  0.00 GFLOPS
+  [4/4] Saving output...          (1 ms)  -> results/T1-powerlaw-s90_naive_out.npz
+  TOTAL: 168 ms
+
+========================================
+[21/48] T2-uniform-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (14 ms)  A=1024x1024 nnz=523255  B=1024x1024 nnz=524696
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (83 ms)  C=1024x1024 nnz=1048576  kernel=82.81ms  6.48 GFLOPS
+  [4/4] Saving output...          (89 ms)  -> results/T2-uniform-s50_cusparse_out.npz
+  TOTAL: 342 ms
+
+========================================
+[22/48] T2-uniform-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (15 ms)  A=1024x1024 nnz=523255  B=1024x1024 nnz=524696  scratch=4MiB
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (13 ms)  C=1024x1024 nnz=1048576  kernel=12.95ms  41.40 GFLOPS
+  [4/4] Saving output...          (90 ms)  -> results/T2-uniform-s50_naive_out.npz
+  TOTAL: 274 ms
+
+========================================
+[23/48] T2-uniform-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (10 ms)  A=1024x1024 nnz=313959  B=1024x1024 nnz=314717
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (38 ms)  C=1024x1024 nnz=1048576  kernel=37.97ms  5.08 GFLOPS
+  [4/4] Saving output...          (88 ms)  -> results/T2-uniform-s70_cusparse_out.npz
+  TOTAL: 292 ms
+
+========================================
+[24/48] T2-uniform-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (10 ms)  A=1024x1024 nnz=313959  B=1024x1024 nnz=314717  scratch=4MiB
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (5 ms)  C=1024x1024 nnz=1048576  kernel=5.25ms  36.73 GFLOPS
+  [4/4] Saving output...          (94 ms)  -> results/T2-uniform-s70_naive_out.npz
+  TOTAL: 265 ms
+
+========================================
+[25/48] T2-uniform-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (4 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (17 ms)  C=1024x1024 nnz=1048524  kernel=17.08ms  1.26 GFLOPS
+  [4/4] Saving output...          (89 ms)  -> results/T2-uniform-s90_cusparse_out.npz
+  TOTAL: 279 ms
+
+========================================
+[26/48] T2-uniform-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (3 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994  scratch=4MiB
+  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=1024x1024 nnz=1048524  kernel=1.49ms  14.39 GFLOPS
+  [4/4] Saving output...          (90 ms)  -> results/T2-uniform-s90_naive_out.npz
+  TOTAL: 265 ms
+
+========================================
+[27/48] T2-powerlaw-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=57134  B=1024x1024 nnz=18316
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=1024x1024 nnz=206841  kernel=15.28ms  0.13 GFLOPS
+  [4/4] Saving output...          (20 ms)  -> results/T2-powerlaw-s70_cusparse_out.npz
+  TOTAL: 193 ms
+
+========================================
+[28/48] T2-powerlaw-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=57134  B=1024x1024 nnz=18316  scratch=4MiB
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=1024x1024 nnz=206841  kernel=1.54ms  1.33 GFLOPS
+  [4/4] Saving output...          (21 ms)  -> results/T2-powerlaw-s70_naive_out.npz
+  TOTAL: 180 ms
+
+========================================
+[29/48] T2-powerlaw-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=16079  B=1024x1024 nnz=6584
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (15 ms)  C=1024x1024 nnz=31203  kernel=15.26ms  0.01 GFLOPS
+  [4/4] Saving output...          (4 ms)  -> results/T2-powerlaw-s90_cusparse_out.npz
+  TOTAL: 174 ms
+
+========================================
+[30/48] T2-powerlaw-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (1 ms)  A=1024x1024 nnz=16079  B=1024x1024 nnz=6584  scratch=4MiB
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=1024x1024 nnz=31203  kernel=1.08ms  0.19 GFLOPS
+  [4/4] Saving output...          (4 ms)  -> results/T2-powerlaw-s90_naive_out.npz
+  TOTAL: 162 ms
+
+========================================
+[31/48] T3-vit-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (8 ms)  A=768x768 nnz=295036  B=768x768 nnz=295101
+  [2/4] Uploading to GPU...       (165 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (39 ms)  C=768x768 nnz=589824  kernel=38.82ms  5.84 GFLOPS
+  [4/4] Saving output...          (53 ms)  -> results/T3-vit-s50_cusparse_out.npz
+  TOTAL: 265 ms
+
+========================================
+[32/48] T3-vit-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (9 ms)  A=768x768 nnz=295036  B=768x768 nnz=295101  scratch=2MiB
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (5 ms)  C=768x768 nnz=589824  kernel=5.19ms  43.68 GFLOPS
+  [4/4] Saving output...          (53 ms)  -> results/T3-vit-s50_naive_out.npz
+  TOTAL: 223 ms
+
+========================================
+[33/48] T3-vit-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (6 ms)  A=768x768 nnz=176402  B=768x768 nnz=176768
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (24 ms)  C=768x768 nnz=589824  kernel=23.90ms  3.40 GFLOPS
+  [4/4] Saving output...          (54 ms)  -> results/T3-vit-s70_cusparse_out.npz
+  TOTAL: 241 ms
+
+========================================
+[34/48] T3-vit-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (5 ms)  A=768x768 nnz=176402  B=768x768 nnz=176768  scratch=2MiB
+  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589824  kernel=2.58ms  31.43 GFLOPS
+  [4/4] Saving output...          (53 ms)  -> results/T3-vit-s70_naive_out.npz
+  TOTAL: 229 ms
+
+========================================
+[35/48] T3-vit-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58914  B=768x768 nnz=59010
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (16 ms)  C=768x768 nnz=589556  kernel=15.84ms  0.57 GFLOPS
+  [4/4] Saving output...          (53 ms)  -> results/T3-vit-s90_cusparse_out.npz
+  TOTAL: 229 ms
+
+========================================
+[36/48] T3-vit-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58914  B=768x768 nnz=59010  scratch=2MiB
+  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=768x768 nnz=589556  kernel=1.13ms  8.03 GFLOPS
+  [4/4] Saving output...          (55 ms)  -> results/T3-vit-s90_naive_out.npz
+  TOTAL: 225 ms
+
+========================================
+[37/48] T3-gpt2-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (17 ms)  A=768x768 nnz=295665  B=768x3072 nnz=1180085
+  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (165 ms)  C=768x3072 nnz=2359296  kernel=165.08ms  5.50 GFLOPS
+  [4/4] Saving output...          (192 ms)  -> results/T3-gpt2-s50_cusparse_out.npz
+  TOTAL: 532 ms
+
+========================================
+[38/48] T3-gpt2-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (17 ms)  A=768x768 nnz=295665  B=768x3072 nnz=1180085  scratch=9MiB
+  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (23 ms)  C=768x3072 nnz=2359296  kernel=23.40ms  38.84 GFLOPS
+  [4/4] Saving output...          (193 ms)  -> results/T3-gpt2-s50_naive_out.npz
+  TOTAL: 401 ms
+
+========================================
+[39/48] T3-gpt2-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (13 ms)  A=768x768 nnz=177090  B=768x3072 nnz=707421
+  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (68 ms)  C=768x3072 nnz=2359296  kernel=67.84ms  4.81 GFLOPS
+  [4/4] Saving output...          (194 ms)  -> results/T3-gpt2-s70_cusparse_out.npz
+  TOTAL: 444 ms
+
+========================================
+[40/48] T3-gpt2-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (13 ms)  A=768x768 nnz=177090  B=768x3072 nnz=707421  scratch=9MiB
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (10 ms)  C=768x3072 nnz=2359296  kernel=9.77ms  33.39 GFLOPS
+  [4/4] Saving output...          (194 ms)  -> results/T3-gpt2-s70_naive_out.npz
+  TOTAL: 372 ms
+
+========================================
+[41/48] T3-gpt2-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (5 ms)  A=768x768 nnz=58991  B=768x3072 nnz=235960
+  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (21 ms)  C=768x3072 nnz=2358225  kernel=20.85ms  1.74 GFLOPS
+  [4/4] Saving output...          (195 ms)  -> results/T3-gpt2-s90_cusparse_out.npz
+  TOTAL: 390 ms
+
+========================================
+[42/48] T3-gpt2-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (5 ms)  A=768x768 nnz=58991  B=768x3072 nnz=235960  scratch=9MiB
+  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=768x3072 nnz=2358225  kernel=2.45ms  14.78 GFLOPS
+  [4/4] Saving output...          (195 ms)  -> results/T3-gpt2-s90_naive_out.npz
+  TOTAL: 372 ms
+
+========================================
+[43/48] T3-tllm-s50 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (55 ms)  A=2048x2048 nnz=2099164  B=2048x5632 nnz=5766340
+  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     WARNING: [43/48] T3-tllm-s50 [cusparse] exited with error — continuing
+
+========================================
+[44/48] T3-tllm-s50 [naive]
+========================================
+  [1/4] Loading NPZ...            (68 ms)  A=2048x2048 nnz=2099164  B=2048x5632 nnz=5766340  scratch=44MiB
+  [2/4] Uploading to GPU...       (159 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2363 ms)  C=2048x5632 nnz=11534336  kernel=2363.01ms  5.00 GFLOPS
+  [4/4] Saving output...          (971 ms)  -> results/T3-tllm-s50_naive_out.npz
+  TOTAL: 3561 ms
+
+========================================
+[45/48] T3-tllm-s70 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (39 ms)  A=2048x2048 nnz=1257814  B=2048x5632 nnz=3463516
+  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     WARNING: [45/48] T3-tllm-s70 [cusparse] exited with error — continuing
+
+========================================
+[46/48] T3-tllm-s70 [naive]
+========================================
+  [1/4] Loading NPZ...            (43 ms)  A=2048x2048 nnz=1257814  B=2048x5632 nnz=3463516  scratch=44MiB
+  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (848 ms)  C=2048x5632 nnz=11534336  kernel=847.94ms  5.02 GFLOPS
+  [4/4] Saving output...          (993 ms)  -> results/T3-tllm-s70_naive_out.npz
+  TOTAL: 2054 ms
+
+========================================
+[47/48] T3-tllm-s90 [cusparse]
+========================================
+  [1/4] Loading NPZ...            (19 ms)  A=2048x2048 nnz=418953  B=2048x5632 nnz=1152166
+  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     WARNING: [47/48] T3-tllm-s90 [cusparse] exited with error — continuing
+
+========================================
+[48/48] T3-tllm-s90 [naive]
+========================================
+  [1/4] Loading NPZ...            (20 ms)  A=2048x2048 nnz=418953  B=2048x5632 nnz=1152166  scratch=44MiB
+  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (85 ms)  C=2048x5632 nnz=11534336  kernel=84.61ms  5.57 GFLOPS
+  [4/4] Saving output...          (997 ms)  -> results/T3-tllm-s90_naive_out.npz
+  TOTAL: 1269 ms
+
+=== Run summary: 45 passed, 3 failed ===
+
+=== Correctness check ===
+
+=======================================================================
+Label                          Kernel     Status                 MaxErr
+-----------------------------------------------------------------------
+T0-uniform-s50                 cusparse   PASS                 2.86e-06
+T0-uniform-s50                 naive      PASS                 2.86e-06
+T0-uniform-s70                 cusparse   PASS                 1.43e-06
+T0-uniform-s70                 naive      PASS                 1.91e-06
+T0-uniform-s90                 cusparse   PASS                 4.77e-07
+T0-uniform-s90                 naive      PASS                 4.77e-07
+T0-near-dense                  cusparse   PASS                 5.72e-06
+T0-near-dense                  naive      PASS                 5.72e-06
+T0-near-empty                  cusparse   PASS                 0.00e+00
+T0-near-empty                  naive      PASS                 0.00e+00
+T1-uniform-s50                 cusparse   PASS                 9.54e-06
+T1-uniform-s50                 naive      PASS                 1.72e-05
+T1-uniform-s70                 cusparse   PASS                 3.81e-06
+T1-uniform-s70                 naive      PASS                 4.77e-06
+T1-uniform-s90                 cusparse   PASS                 9.54e-07
+T1-uniform-s90                 naive      PASS                 1.43e-06
+T1-powerlaw-s70                cusparse   PASS                 1.91e-06
+T1-powerlaw-s70                naive      PASS                 2.50e-06
+T1-powerlaw-s90                cusparse   PASS                 2.38e-07
+T1-powerlaw-s90                naive      PASS                 2.38e-07
+T2-uniform-s50                 cusparse   PASS                 1.91e-05
+T2-uniform-s50                 naive      PASS                 5.72e-05
+T2-uniform-s70                 cusparse   PASS                 8.58e-06
+T2-uniform-s70                 naive      PASS                 2.10e-05
+T2-uniform-s90                 cusparse   PASS                 3.81e-06
+T2-uniform-s90                 naive      PASS                 3.81e-06
+T2-powerlaw-s70                cusparse   PASS                 2.38e-06
+T2-powerlaw-s70                naive      PASS                 3.81e-06
+T2-powerlaw-s90                cusparse   PASS                 1.91e-06
+T2-powerlaw-s90                naive      PASS                 1.43e-06
+T3-vit-s50                     cusparse   PASS                 1.53e-05
+T3-vit-s50                     naive      PASS                 4.20e-05
+T3-vit-s70                     cusparse   PASS                 7.63e-06
+T3-vit-s70                     naive      PASS                 1.53e-05
+T3-vit-s90                     cusparse   PASS                 2.86e-06
+T3-vit-s90                     naive      PASS                 2.86e-06
+T3-gpt2-s50                    cusparse   PASS                 1.62e-05
+T3-gpt2-s50                    naive      PASS                 4.58e-05
+T3-gpt2-s70                    cusparse   PASS                 7.63e-06
+T3-gpt2-s70                    naive      PASS                 2.29e-05
+T3-gpt2-s90                    cusparse   PASS                 2.86e-06
+T3-gpt2-s90                    naive      PASS                 5.72e-06
+T3-tllm-s50                    cusparse   MISSING                     —
+T3-tllm-s50                    naive      PASS                 1.30e-04
+T3-tllm-s70                    cusparse   MISSING                     —
+T3-tllm-s70                    naive      PASS                 4.58e-05
+T3-tllm-s90                    cusparse   MISSING                     —
+T3-tllm-s90                    naive      PASS                 1.14e-05
+=======================================================================
+
+Total: 48  PASS: 45  FAIL: 0  MISSING: 3
+
+
+=== Energy efficiency ===
+Warming up GPU...
+
+POWER gpu_baseline     uniform s50: 6.55 GFLOPS / 84.16 W = 0.0778 GFLOPS/W
+POWER naive_kernel     uniform s50: 40.98 GFLOPS / 81.68 W = 0.5017 GFLOPS/W
+POWER gpu_baseline     uniform s70: 5.13 GFLOPS / 80.90 W = 0.0634 GFLOPS/W
+POWER naive_kernel     uniform s70: 36.96 GFLOPS / 74.66 W = 0.4950 GFLOPS/W
+POWER gpu_baseline     uniform s90: 1.27 GFLOPS / 73.35 W = 0.0173 GFLOPS/W
+POWER naive_kernel     uniform s90: 13.33 GFLOPS / 72.68 W = 0.1834 GFLOPS/W
+POWER gpu_baseline     powerlaw s70: 0.13 GFLOPS / 72.92 W = 0.0018 GFLOPS/W
+POWER naive_kernel     powerlaw s70: 1.25 GFLOPS / 72.64 W = 0.0172 GFLOPS/W
+POWER gpu_baseline     powerlaw s90: 0.01 GFLOPS / 73.22 W = 0.0001 GFLOPS/W
+POWER naive_kernel     powerlaw s90: 0.18 GFLOPS / 72.92 W = 0.0025 GFLOPS/W
+
+Results written to results/power_efficiency.csv
+
+Job complete. Results in results/ — check spgemm_job.out for full log.
