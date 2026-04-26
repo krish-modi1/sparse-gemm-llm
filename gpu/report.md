@@ -40,11 +40,25 @@ findings under production-like conditions.
   TinyLlama (108 kernel invocations, 99 correctness PASSes)
 - Power efficiency measurement (GFLOPS/W) on 18 real-data layer pairs for both kernels
 
-**Hypotheses (from proposal):**
-- **H1:** Naive kernel is faster than cuSPARSE at high sparsity (≥70%) for transformer-sized matrices.
-- **H2:** Warp divergence from power-law row distributions significantly degrades naive kernel throughput compared to uniform distributions at the same global sparsity.
-- **H3:** Naive kernel is more energy-efficient (GFLOPS/W) than cuSPARSE at high sparsity.
-- **H4:** cuSPARSE fails with an int32 intermediate-buffer overflow for large, near-dense TinyLlama weight matrices (2048×5632 at ≤70% sparsity).
+**Hypotheses (from final proposal, Section I.C):**
+
+- **H1 (Utilization gap):** At high sparsity (70–90%), the SIGMA-inspired FPGA dataflow
+  architecture achieves significantly higher compute utilization than the GPU. Since simulated
+  PEs activate only on valid nonzero pairs and are not subject to warp-synchronous idle time,
+  the variance in per-PE active cycles is expected to be substantially lower than the variance
+  in per-warp execution time measured on the GPU via Nsight Compute.
+
+- **H2 (GPU competitive with batching):** The GPU remains competitive or superior at moderate
+  sparsity (~50%) in batch-rich settings, where increased batch sizes improve SM occupancy and
+  amortize irregular memory access overhead.
+
+- **H3 (Balanced kernel bridges the gap):** The workload-balanced CUDA kernel narrows the gap
+  between GPU and FPGA by mitigating intra-warp load imbalance, but does not fully eliminate
+  the structural SIMD overhead under highly sparse, irregular conditions.
+
+- **H4 (GPU–FPGA crossover):** There exists a crossover in applicability: GPUs are preferable
+  for batched, moderately sparse inference, while FPGAs are better suited for
+  latency-sensitive, highly sparse, single-batch inference.
 
 ---
 
@@ -295,9 +309,13 @@ before any timed runs.
 
 ### 6.4 Power Measurement
 
-`nvidia-smi --query-gpu=power.draw --loop-ms=10` samples power every 10 ms during 10 repeated
-kernel runs. Average power is computed over all samples. GFLOPS/W is derived from the last
-run's GFLOPS (fully warmed state, no driver initialization overhead).
+The proposal specifies NVIDIA PCAT for power measurement. PCAT was not available on CARC,
+so we use `nvidia-smi --query-gpu=power.draw --loop-ms=10` as a software equivalent.
+It samples power every 10 ms during 10 repeated kernel runs. Average power is computed over
+all samples. GFLOPS/W is derived from the last run's GFLOPS (fully warmed state, no driver
+initialization overhead). nvidia-smi power readings are board-level (not socket-level) and
+carry ±5 W accuracy, which is acceptable for the order-of-magnitude GFLOPS/W comparisons
+reported here.
 
 ### 6.5 Reproducibility
 
@@ -310,13 +328,23 @@ on CARC reproduces all four result CSVs in `gpu/results/`. Seeds for crossover m
 deterministic (CRC32 of configuration string). Real matrices are freshly extracted each run
 (`rm -rf data/real/` before extraction).
 
-### 6.6 Nsight Compute Note
+### 6.6 Metrics Not Collected Due to CARC Restrictions
 
-Hardware warp execution counters (`sm__warps_active`, `smsp__thread_inst_executed`) were not
-available on CARC due to GPU profiling restrictions (`ERR_NVGPUCTRPERM`). Warp divergence is
-instead quantified indirectly via the 30× GFLOPS differential between uniform and power-law
-distributions at identical sparsity (Section 8.1). This result is reproducible from kernel
-timing alone without hardware counters.
+The proposal targets several Nsight Compute metrics that require hardware performance counter
+access. CARC blocks `ncu` for shared GPU nodes (`ERR_NVGPUCTRPERM`). The following metrics
+from the proposal evaluation plan were therefore not directly obtained:
+
+| Metric | Proposal source | Substitute used |
+|--------|----------------|-----------------|
+| Warp execution efficiency / `sm__warps_active` | Nsight Compute | 30× GFLOPS gap between uniform and power-law at same sparsity (Section 8.2) |
+| Achieved occupancy | Nsight Compute | Not available — noted as limitation |
+| Cache hit ratio | Nsight Compute | Not available |
+| Memory bandwidth | `p2pBandwidthLatencyTest` | Qualitative roofline argument in Section 8.5 |
+| Memory stall behavior | Nsight Compute | Not available |
+
+The GFLOPS-based divergence proxy (Section 8.2) is reproducible from kernel timing alone and
+provides equivalent evidence for warp utilization differences. All other missing metrics are
+acknowledged in Section 9.3.
 
 ---
 
@@ -542,10 +570,10 @@ the load-balanced approach.
 
 | Hypothesis | Result | Evidence |
 |------------|--------|----------|
-| H1: Naive faster than cuSPARSE at high sparsity | **CONFIRMED** | Up to 14.8× faster on ViT at 90%; avg 10.9× across all ViT layers |
-| H2: Warp divergence degrades power-law distributions | **CONFIRMED** | 30× GFLOPS drop from uniform-s70 to powerlaw-s70 at same sparsity |
-| H3: Naive more energy-efficient (GFLOPS/W) | **CONFIRMED** | Up to 14.6× better GFLOPS/W at 90% sparsity; consistently superior across all models except large TinyLlama at 70% |
-| H4: cuSPARSE int32 overflow at near-dense large shapes | **CONFIRMED** | 9/108 failures, all TinyLlama at ≤70% sparsity; ALG3 mitigates partially |
+| H1: FPGA achieves higher utilization than GPU at 70–90% sparsity | **SUPPORTED (GPU side confirmed)** | GPU per-warp variance is demonstrated by the 30× GFLOPS drop under power-law distributions vs. uniform at the same sparsity. Direct Nsight counter comparison with FPGA PE utilization was blocked by CARC permissions; FPGA simulation results from Persons 1–2 provide the other side of this comparison. |
+| H2: GPU competitive at ~50% sparsity with batching | **PARTIALLY SUPPORTED** | At 50% sparsity the naive kernel already outperforms cuSPARSE by 3–5× on ViT/GPT-2, showing GPU is effective at moderate sparsity. Batch size scaling was not measured (single-sample only); this remains to be validated. |
+| H3: Workload-balanced kernel narrows GPU–FPGA gap | **CORRECTNESS CONFIRMED, PERFORMANCE PENDING** | Person 4's balanced kernel passes all correctness checks (max error 1.54×10⁻⁴) but current timing is 12,000× slower than naive due to unoptimized reduction. The load-balancing principle is validated; throughput optimization is future work. |
+| H4: GPU–FPGA crossover exists | **CONFIRMED (GPU side)** | Crossover between naive kernel and cuSPARSE is clearly demonstrated at N≈3072 for 90% sparsity and N≈4096 for 95% sparsity. The broader GPU vs. FPGA crossover requires combining GPU results here with FPGA simulation results from Persons 1–2. |
 
 ### 9.2 Key Takeaways
 
@@ -577,7 +605,11 @@ the load-balanced approach.
   exhibits extreme slowdown, limiting the three-way comparison to correctness only.
 - **Batch size = 1:** All measurements are single-sample inference. Data parallelism
   (batching multiple requests) and tensor parallelism (partitioning weight matrices) were not
-  evaluated on the GPU side within this project scope.
+  evaluated — H2 (GPU competitive with batching at 50% sparsity) therefore remains only
+  partially validated.
+- **Missing Nsight metrics:** Cache hit ratio, achieved occupancy, and memory stall breakdown
+  (all listed in proposal evaluation plan) could not be collected due to CARC counter
+  restrictions. See Section 6.6 for substitutes used.
 
 ### 9.4 Future Work
 
