@@ -1,5 +1,50 @@
-  [1/4] Loading NPZ...            (15 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104747
-  [2/4] Uploading to GPU...       (126 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (23 ms)  C=1024x1024 nnz=1048525  kernel=23.19ms  0.92 GFLOPS
-  [4/4] Saving output...          (23 ms)  -> results/pwr_gpu_baseline_uniform_s90.npz
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.25ms  1.51 GFLOPS
+  [4/4] Saving output...          (86 ms)  -> results/pwr_gpu_baseline_uniform_s90.npz
+  TOTAL: 252 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.43ms  1.49 GFLOPS
+  [4/4] Saving output...          (17 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 181 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=13.91ms  1.54 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 183 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.22ms  1.51 GFLOPS
+  [4/4] Saving output...          (17 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 181 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.22ms  1.51 GFLOPS
+  [4/4] Saving output...          (18 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 185 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.24ms  1.51 GFLOPS
+  [4/4] Saving output...          (17 ms)  -> /tmp/pwr_discard_1194113.npz
   TOTAL: 187 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.22ms  1.51 GFLOPS
+  [4/4] Saving output...          (14 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 180 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.13ms  1.52 GFLOPS
+  [4/4] Saving output...          (15 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 180 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=14.30ms  1.50 GFLOPS
+  [4/4] Saving output...          (16 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 181 ms
+  [1/4] Loading NPZ...            (2 ms)  A=1024x1024 nnz=104747  B=1024x1024 nnz=104994
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (14 ms)  C=1024x1024 nnz=1048524  kernel=13.97ms  1.54 GFLOPS
+  [4/4] Saving output...          (16 ms)  -> /tmp/pwr_discard_1194113.npz
+  TOTAL: 180 ms

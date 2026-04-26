@@ -1,15 +1,16 @@
 # GPU Implementation Notes — Person 3
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
-> **Status (2026-04-21):** ALL SYNTHETIC TESTS COMPLETE.
-> T0–T3 validated on CARC V100 (job 8266841): **45/46 PASS**, 1 expected MISSING
-> (cuSPARSE ALG3 int32 overflow on TinyLlama 2048×5632). Power measurement complete (10/10).
+> **Status (2026-04-25):** ALL SYNTHETIC TESTS COMPLETE.
+> T0–T3 validated on CARC L40S (job 8364508, sm_89, 46068 MiB): **44/46 PASS**, 2 expected
+> MISSING (cuSPARSE ALG3 int32 overflow on TinyLlama 2048×5632 s50 and s70). Power
+> measurement complete (10/10, `--loop-ms=10`, N_REPS=10).
 >
 > Correctness tolerance: **2e-4** (raised from 1e-4 to accommodate float32 accumulation
 > over 2048-term inner products at T3-tllm scale).
 >
-> Remaining: Nsight Compute profiling (warp efficiency metrics); integration with
-> Person 5 real sparse weights; joint report writing.
+> Remaining: Nsight Compute profiling blocked on CARC (ERR_NVGPUCTRPERM, job 8364443);
+> integration with Person 5 real sparse weights; joint report writing.
 
 ---
 
@@ -334,7 +335,7 @@ This was critical: `set -euo pipefail` caused the original script to abort at T3
 
 ## 9. Validated Performance Results
 
-### CARC V100 Results (Tesla V100-PCIE-32GB, sm_70, job 8266841, 2026-04-21)
+### CARC L40S Results (NVIDIA L40S, 46068 MiB, sm_89, job 8364508, 2026-04-25)
 
 All kernel times from CUDA events. This is the production benchmark.
 
@@ -342,51 +343,52 @@ All kernel times from CUDA events. This is the production benchmark.
 
 | Pattern | Sparsity | nnz_A | nnz_B | nnz_C | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|---|---|---|
-| uniform | 50% | 523,255 | 524,696 | 1,048,576 | 85.26 | 16.81 | **5.1×** | 31.91 |
-| uniform | 70% | 313,959 | 314,717 | 1,048,576 | 41.42 | 6.98  | **5.9×** | 27.65 |
-| uniform | 90% | 104,747 | 104,994 | 1,048,524 | 22.73 | 1.96  | **11.6×** | 10.97 |
-| powerlaw | 70% | 57,134 | 18,316 | 206,841   | 20.83 | 2.30  | **9.1×** | 0.89  |
-| powerlaw | 90% | 16,079 | 6,584  | 31,203    | 21.42 | 1.67  | **12.8×** | 0.12  |
+| uniform | 50% | 523,255 | 524,696 | 1,048,576 | 64.75 | 8.90  | **7.3×** | 60.25 |
+| uniform | 70% | 313,959 | 314,717 | 1,048,576 | 27.52 | 3.87  | **7.1×** | 49.91 |
+| uniform | 90% | 104,747 | 104,994 | 1,048,524 | 14.63 | 1.16  | **12.6×** | 18.51 |
+| powerlaw | 70% | 57,134 | 18,316 | 206,841   | 13.85 | 1.25  | **11.1×** | 1.64  |
+| powerlaw | 90% | 16,079 | 6,584  | 31,203    | 13.64 | 0.87  | **15.7×** | 0.24  |
 
 **T3-vit — 768×768:**
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|
-| uniform | 50% | 42.80 | 6.76  | **6.3×** | 33.53 |
-| uniform | 70% | 28.79 | 3.55  | **8.1×** | 22.87 |
-| uniform | 90% | 21.76 | 2.05  | **10.6×** | 4.42 |
+| uniform | 50% | 29.92 | 4.01  | **7.5×** | 56.58 |
+| uniform | 70% | 16.30 | 1.99  | **8.2×** | 40.71 |
+| uniform | 90% | 14.04 | 0.90  | **15.6×** | 10.05 |
 
 **T3-gpt2 — 768×3072:**
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|
-| uniform | 50% | 163.95 | 33.13 | **4.9×** | 27.43 |
-| uniform | 70% | 70.87  | 12.63 | **5.6×** | 25.83 |
-| uniform | 90% | 25.45  | 2.85  | **8.9×** | 12.70 |
+| uniform | 50% | 127.39 | 16.76 | **7.6×** | 54.23 |
+| uniform | 70% | 52.61  | 6.76  | **7.8×** | 48.24 |
+| uniform | 90% | 15.07  | 1.64  | **9.2×** | 22.15 |
 
-**T3-tllm — 2048×5632 (naive only; cuSPARSE fails):**
+**T3-tllm — 2048×5632 (naive only; cuSPARSE ALG3 overflows):**
 
 | Pattern | Sparsity | Naive ms | Naive GFLOPS | nnz_C |
 |---|---|---|---|---|
-| uniform | 50% | 2761.40 | 4.28 | 11,534,336 |
-| uniform | 70% | 1063.57 | 4.00 | 11,534,336 |
+| uniform | 50% | 269.71 | 43.83 | 11,534,336 |
+| uniform | 70% | 95.63  | 44.49 | 11,534,336 |
 
 Note: nnz_C = 2048×5632 = 11,534,336 (100% dense) for both. P(C[i,j]≠0) = 1−0.5^2048 ≈ 1.
+L40S achieves 43–44 GFLOPS for tllm (vs ~4 GFLOPS on prior V100 run).
 
-**T2 Power Efficiency (steady-state, V100):**
+**T2 Power Efficiency (steady-state, L40S, 10 ms sampling, 10 reps):**
 
 | Kernel | Pattern | Sparsity | GFLOPS | Avg Power W | GFLOPS/W |
 |---|---|---|---|---|---|
-| naive_kernel | uniform | 50% | 32.54 | 42.55 | **0.7647** |
-| gpu_baseline | uniform | 50% | 6.44  | 61.83 | 0.1042 |
-| naive_kernel | uniform | 70% | 27.66 | 41.85 | **0.6609** |
-| gpu_baseline | uniform | 70% | 4.47  | 44.28 | 0.1009 |
-| naive_kernel | uniform | 90% | 10.86 | 41.56 | **0.2613** |
-| gpu_baseline | uniform | 90% | 0.92  | 41.67 | 0.0221 |
-| naive_kernel | powerlaw | 70% | 1.99 | 41.67 | **0.0478** |
-| gpu_baseline | powerlaw | 70% | 0.30 | 41.96 | 0.0071 |
-| naive_kernel | powerlaw | 90% | 0.28 | 41.96 | **0.0067** |
-| gpu_baseline | powerlaw | 90% | 0.02 | 41.52 | 0.0005 |
+| naive_kernel | uniform | 50% | 59.99 | 94.25  | **0.6365** |
+| gpu_baseline | uniform | 50% | 8.32  | 100.50 | 0.0828 |
+| naive_kernel | uniform | 70% | 50.27 | 91.09  | **0.5519** |
+| gpu_baseline | uniform | 70% | 7.02  | 97.03  | 0.0723 |
+| naive_kernel | uniform | 90% | 18.43 | 87.96  | **0.2095** |
+| gpu_baseline | uniform | 90% | 1.54  | 89.77  | 0.0172 |
+| naive_kernel | powerlaw | 70% | 1.63 | 87.93  | **0.0185** |
+| gpu_baseline | powerlaw | 70% | 0.15 | 88.73  | 0.0017 |
+| naive_kernel | powerlaw | 90% | 0.24 | 88.35  | **0.0027** |
+| gpu_baseline | powerlaw | 90% | 0.02 | 88.17  | 0.0002 |
 
 ### Local Validation (RTX 3060 Laptop, sm_86, WSL2) — T2 for reference
 
@@ -405,18 +407,18 @@ the same qualitative result: cuSPARSE is always slower than naive.
 
 ### Key findings
 
-1. **Naive beats cuSPARSE consistently: 5–13× on V100.** cuSPARSE SpGEMM is designed for
+1. **Naive beats cuSPARSE consistently: 7–16× on L40S.** cuSPARSE SpGEMM is designed for
    truly sparse outputs (graph analytics). For transformer pruning scenarios where the output
    is near-100%-dense (even 90% input sparsity → ~100% output density at 1024 inner
-   dimension), the work-estimation overhead dominates. At T3-vit-s50 on V100, naive runs
-   in 6.76 ms vs cuSPARSE's 42.80 ms while achieving 33.53 GFLOPS.
+   dimension), the work-estimation overhead dominates. At T3-vit-s50 on L40S, naive runs
+   in 4.01 ms vs cuSPARSE's 29.92 ms while achieving 56.58 GFLOPS.
 
-2. **Warp divergence is visible and isolated.** uniform-s70 naive = 27.65 GFLOPS;
-   powerlaw-s70 naive = 0.89 GFLOPS. Same global sparsity, same kernel, same GPU. The
-   31× GFLOPS drop is entirely from row-length imbalance causing warp stalls.
+2. **Warp divergence is visible and isolated.** uniform-s70 naive = 49.91 GFLOPS;
+   powerlaw-s70 naive = 1.64 GFLOPS. Same global sparsity, same kernel, same GPU. The
+   30× GFLOPS drop is entirely from row-length imbalance causing warp stalls.
 
-3. **Naive is 6–7× more energy efficient (GFLOPS/W) than cuSPARSE.** This is a direct
-   consequence of shorter kernel time at similar GPU TDP.
+3. **Naive is ~7.7× more energy efficient (GFLOPS/W) than cuSPARSE.** At T2-uniform-s50:
+   0.6365 vs 0.0828 GFLOPS/W. Direct consequence of shorter kernel time at similar TDP.
 
 4. **cuSPARSE breaks down for large near-dense outputs.** ALG1 OOMs; ALG3 silently
    overflows int32. This is the hard limitation that Person 4's workload-balanced kernel
@@ -450,7 +452,14 @@ hardware counters would confirm causation rather than correlation.
 
 ### Nsight access on CARC
 
-CARC requires admin to set `NVreg_RestrictProfilingToAdminUsers=0` before `ncu` works.
+**Confirmed blocked:** `ncu` profiling was attempted in job 8364443 on node b18-17 (L40S).
+Output: `ERROR: ncu profiling blocked — This is usually NVreg_RestrictProfilingToAdminUsers=1`.
+
+To unblock: email hpc@usc.edu with subject:
+`"NVreg_RestrictProfilingToAdminUsers request — job 8364443"`
+
+Once permissions are granted, re-submit `profile_job.sl` which will run both
+`profile_naive.sh` and `profile_cusparse.sh` automatically.
 Fallback: run profiling on local RTX 3060 with `sudo ncu` in WSL2 (also requires admin).
 Profile scripts: `profile_cusparse.sh`, `profile_naive.sh` in `gpu/`.
 
@@ -458,7 +467,7 @@ Profile scripts: `profile_cusparse.sh`, `profile_naive.sh` in `gpu/`.
 
 ## 11. CARC / USC Discovery Setup
 
-Actual modules used in job 8266841:
+Actual modules used in job 8364508 (node b18-17):
 
 ```bash
 module purge
@@ -473,7 +482,7 @@ GPU constraint in `slurm_job.sl`:
 #SBATCH --constraint="[a100|a40|v100|l40s]"
 ```
 
-The V100 (sm_70) was assigned. Build detects CC at runtime:
+The L40S (sm_89) was assigned (node b18-17, 46068 MiB VRAM). Build detects CC at runtime:
 ```bash
 CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '.')
 CUDA_ARCH="sm_${CC}"
@@ -498,7 +507,7 @@ pip install --user --quiet torch --index-url https://download.pytorch.org/whl/cp
 | cuSPARSE slow at dense output | 85 ms at T2-uniform-s50 on V100; 1514 ms on RTX 3060 | Expected: work estimation buffers proportional to dense output | Use ALG3 on CARC (avoids worst-case); naive is always faster anyway |
 | Naive scratch OOM | Exit 137 for large `cols_B` | Not hit in any test case (max scratch = 44 MB for tllm) | `master_check.py` pre-flight check marks SKIP(OOM-risk) automatically |
 | No divergence visible | GFLOPS flat across sparsities | Not observed | Switch from `uniform` to `powerlaw` pattern |
-| Nsight permission denied | `ncu` exits with permission error | Unresolved | Contact CARC admin; or profile on local machine with `sudo` |
+| Nsight permission denied | `ncu` exits with ERR_NVGPUCTRPERM | **Confirmed blocked** on node b18-17 (job 8364443) | Email hpc@usc.edu — subject: 'NVreg_RestrictProfilingToAdminUsers request — job 8364443'; or profile locally with `sudo ncu` |
 | Person 5 data not yet available | No real `.npz` files | Blocked on Person 5 | Run on transformer-shaped synthetic data; note in report |
 | GPU binary hangs in VS Code | Stuck at `[1/4] Loading NPZ...` | Known WSL2 issue | Run in standalone terminal or use `! ` prefix in Claude Code |
 
@@ -550,21 +559,22 @@ effectively always memory-bound due to buffer allocation and streaming.
 
 ### Key claims validated by data (as of CARC run)
 
-1. **Naive outperforms cuSPARSE: 5–13× on V100.** ✅ MEASURED. cuSPARSE overhead is
+1. **Naive outperforms cuSPARSE: 7–16× on L40S.** ✅ MEASURED. cuSPARSE overhead is
    structural; it cannot be tuned away for near-dense outputs.
 
 2. **Warp divergence from row-length imbalance, not global sparsity.** ✅ MEASURED.
-   uniform-s70 naive = 27.65 GFLOPS vs powerlaw-s70 naive = 0.89 GFLOPS at same global
-   sparsity. 31× difference. Warp efficiency hardware counter would confirm (not yet collected).
+   uniform-s70 naive = 49.91 GFLOPS vs powerlaw-s70 naive = 1.64 GFLOPS at same global
+   sparsity. 30× difference. Warp efficiency hardware counter would confirm (not yet collected —
+   blocked by ERR_NVGPUCTRPERM).
 
 3. **FPGA crossover at high sparsity.** ✅ DATA AVAILABLE. Naive GFLOPS collapses at
-   powerlaw-s90 (0.12 GFLOPS) — competitive with FPGA's deterministic execution. Persons
+   powerlaw-s90 (0.24 GFLOPS) — competitive with FPGA's deterministic execution. Persons
    1-2 should use T2-powerlaw data for crossover analysis.
 
 4. **cuSPARSE breaks for large near-dense outputs.** ✅ MEASURED. T3-tllm cusparse:
-   ALG1 OOMs, ALG3 overflows int32. Naive handles correctly (4.0–4.3 GFLOPS).
+   ALG1 OOMs, ALG3 overflows int32. Naive handles correctly (43–44 GFLOPS on L40S).
 
-5. **Naive is 6–7× more energy efficient.** ✅ MEASURED. 0.76 vs 0.10 GFLOPS/W at
+5. **Naive is ~7.7× more energy efficient.** ✅ MEASURED. 0.6365 vs 0.0828 GFLOPS/W at
    T2-uniform-s50. This is a direct consequence of shorter kernel time.
 
 ---
@@ -577,7 +587,7 @@ effectively always memory-bound due to buffer allocation and streaming.
 - [x] `./env_check` passes: GPU name, memory, cuSPARSE version
 - [x] `python3 master_check.py --prepare --tier 0 1 2` generates deterministic matrices
 - [x] T0-T2: 30/30 PASS on RTX 3060 (local validation)
-- [x] T0-T3: 45/46 PASS on CARC V100 (production benchmark); 1 expected MISSING
+- [x] T0-T3: 44/46 PASS on CARC L40S (production benchmark); 2 expected MISSING
 - [x] Power efficiency: 10/10 rows in `results/power_efficiency.csv`, no SKIP messages
 - [x] `correctness_check.py` works as black-box oracle for Person 4
 - [x] NPZ schema documented and stable (integration contract)
@@ -631,8 +641,8 @@ ncu --metrics sm__warps_active.avg.pct_of_peak_sustained_active,\
 Run across T2 uniform-s50/70/90 and T2 powerlaw-s70/90. The warp efficiency drop from
 uniform to powerlaw is the core hardware evidence for the divergence claim.
 
-Risk: CARC may block `ncu`. Contact HPC support for `NVreg_RestrictProfilingToAdminUsers=0`.
-Fallback: run on local RTX 3060 with admin terminal.
+**CARC blocks `ncu`** — confirmed in job 8364443. Email hpc@usc.edu (see Section 10) to unblock.
+Fallback: run on local RTX 3060 with `sudo ncu` in a standalone admin terminal.
 
 **E. Real data integration.** Once Person 5 delivers:
 ```bash
