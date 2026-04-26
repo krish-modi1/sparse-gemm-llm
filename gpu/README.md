@@ -1,8 +1,8 @@
 # GPU SpGEMM — Person 3 Implementation
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
-> **Status (2026-04-25):** T0–T3 COMPLETE — **45/48 PASS** on CARC (L40S job 8364508,
-> sm_89 + A40 job 8366013, sm_86). 3 expected MISSING (cuSPARSE ALG3 int32 overflow for
+> **Status (2026-04-25):** T0–T3 COMPLETE — **45/48 PASS** on CARC (A40 sm_86,
+> job 8366013). 3 expected MISSING (cuSPARSE ALG3 int32 overflow for
 > TinyLlama 2048×5632 at all sparsities — output always 100% dense). Correctness tol: 2e-4.
 > Power measurement: 10/10 rows (10 ms sampling, 10 reps).
 > Nsight profiling: blocked on CARC (ERR_NVGPUCTRPERM, job 8364443 — email hpc@usc.edu).
@@ -68,9 +68,9 @@ cd gpu/
 # Local development (RTX 3060 Laptop, sm_86)
 make all
 
-# CARC L40S (production — assigned in job 8364508)
-make all CUDA_ARCH=sm_89
-make gpu_baseline_alg3 CUDA_ARCH=sm_89    # required for TinyLlama 2048×5632
+# CARC A40 (production — job 8366013)
+make all CUDA_ARCH=sm_86
+make gpu_baseline_alg3 CUDA_ARCH=sm_86    # required for TinyLlama 2048×5632
 
 # CARC A100
 make all CUDA_ARCH=sm_80
@@ -206,7 +206,7 @@ Expected result: 10 rows, no SKIP messages.
 
 ---
 
-## Confirmed results (CARC L40S, job 8364508, 2026-04-25)
+## Confirmed results (CARC A40 job 8366013, 2026-04-25 — final)
 
 ### cuSPARSE vs naive — kernel time (ms) and GFLOPS
 
@@ -214,32 +214,32 @@ Expected result: 10 rows, no SKIP messages.
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | cuSPARSE GFLOPS | Naive GFLOPS |
 |---|---|---|---|---|---|---|
-| uniform | 50% | 64.75  | 8.90  | **7.3×** | 8.28  | 60.25 |
-| uniform | 70% | 27.52  | 3.87  | **7.1×** | 7.01  | 49.91 |
-| uniform | 90% | 14.63  | 1.16  | **12.6×** | 1.47  | 18.51 |
-| powerlaw | 70% | 13.85 | 1.25  | **11.1×** | 0.15  | 1.64 |
-| powerlaw | 90% | 13.64 | 0.87  | **15.7×** | 0.02  | 0.24 |
+| uniform | 50% | 82.81  | 12.95 | **6.4×** | 6.48  | 41.40 |
+| uniform | 70% | 37.97  | 5.25  | **7.2×** | 5.08  | 36.73 |
+| uniform | 90% | 17.08  | 1.49  | **11.5×** | 1.26  | 14.39 |
+| powerlaw | 70% | 15.28 | 1.54  | **9.9×** | 0.13  | 1.33 |
+| powerlaw | 90% | 15.26 | 1.08  | **14.1×** | 0.01  | 0.19 |
 
 **T3 — Transformer shapes (key results):**
 
 | Shape | Sparsity | cuSPARSE ms | Naive ms | Speedup |
 |---|---|---|---|---|
-| 768×768 (ViT)   | 50% | 29.92  | 4.01  | **7.5×** |
-| 768×768 (ViT)   | 90% | 14.04  | 0.90  | **15.6×** |
-| 768×3072 (GPT-2) | 50% | 127.39 | 16.76 | **7.6×** |
-| 768×3072 (GPT-2) | 90% | 15.07  | 1.64  | **9.2×** |
-| 2048×5632 (tllm) | 50% | ❌ ALG3 overflow | 269.71 | — |
-| 2048×5632 (tllm) | 70% | ❌ ALG3 overflow | 95.63  | — |
-| 2048×5632 (tllm) | 90% | ❌ ALG3 overflow | 84.61  | — |
+| 768×768 (ViT)   | 50% | 38.82  | 5.19  | **7.5×** |
+| 768×768 (ViT)   | 90% | 15.84  | 1.13  | **14.0×** |
+| 768×3072 (GPT-2) | 50% | 165.08 | 23.40 | **7.1×** |
+| 768×3072 (GPT-2) | 90% | 20.85  | 2.45  | **8.5×** |
+| 2048×5632 (tllm) | 50% | ❌ ALG3 overflow | 2363.01 | — |
+| 2048×5632 (tllm) | 70% | ❌ ALG3 overflow | 847.94  | — |
+| 2048×5632 (tllm) | 90% | ❌ ALG3 overflow | 84.61   | — |
 
 **T2 power efficiency:**
 
 | Kernel | Pattern | Sparsity | GFLOPS/W |
 |---|---|---|---|
-| naive_kernel | uniform | 50% | **0.6365** |
-| gpu_baseline | uniform | 50% | 0.0828 |
-| naive_kernel | powerlaw | 90% | 0.0027 |
-| gpu_baseline | powerlaw | 90% | 0.0002 |
+| naive_kernel | uniform | 50% | **0.5017** |
+| gpu_baseline | uniform | 50% | 0.0778 |
+| naive_kernel | powerlaw | 90% | 0.0025 |
+| gpu_baseline | powerlaw | 90% | 0.0001 |
 
 GFLOPS formula: `2 × nnz_A × (nnz_B / rows_B) / (kernel_ms × 1e6)`
 
@@ -326,7 +326,7 @@ instead of `./gpu_baseline`.
 |---|---|---|
 | cuSPARSE OOM on T3-tllm with ALG1 | `CUSPARSE_STATUS_INSUFFICIENT_RESOURCES` at gpu_baseline.cu:89 | Use `./gpu_baseline_alg3` (compiled with `-DUSE_ALG3`) — auto-selected by `master_check.py` |
 | cuSPARSE ALG3 nnz=0 for T3-tllm | Clean exit(1): "cuSPARSE returned nnz=0 for non-trivial inputs" | Known library limitation (int32 overflow; output always 100% dense for tllm at any sparsity). Naive handles correctly. |
-| cuSPARSE slow at uniform-s50 | 1500+ ms on RTX 3060 (64.75 ms on L40S) | Expected: SPGEMM_DEFAULT allocates work buffers proportional to dense output. L40S faster due to bandwidth. |
+| cuSPARSE slow at uniform-s50 | 1500+ ms on RTX 3060 (82.81 ms on A40) | Expected: SPGEMM_DEFAULT allocates work buffers proportional to dense output. A40 faster due to bandwidth. |
 | Naive kernel slow on power-law | GFLOPS drops 30× vs uniform at same sparsity | Intentional — warp divergence from row-length imbalance is the phenomenon being studied |
 | GPU binary hangs in VS Code | Stuck at `[1/4] Loading NPZ...` or driver init | Run in standalone terminal; on WSL2 use `! <command>` prefix in Claude Code |
 | Nsight `ncu` permission denied | ERR_NVGPUCTRPERM on node b18-17 (job 8364443) | **Confirmed blocked**. Email hpc@usc.edu: subject 'NVreg_RestrictProfilingToAdminUsers request — job 8364443' |

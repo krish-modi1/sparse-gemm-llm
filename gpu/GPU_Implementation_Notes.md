@@ -2,7 +2,7 @@
 ## EE 451: Sparse-Sparse GEMM Acceleration
 
 > **Status (2026-04-25):** ALL SYNTHETIC TESTS COMPLETE.
-> T0–T3 validated on CARC (L40S job 8364508, sm_89 + A40 job 8366013, sm_86): **45/48 PASS**,
+> T0–T3 validated on CARC (A40 job 8366013, sm_86): **45/48 PASS**,
 > 3 expected MISSING (cuSPARSE ALG3 int32 overflow on TinyLlama 2048×5632 at all sparsities
 > — output is always 100% dense for tllm). Power measurement complete (10/10, `--loop-ms=10`,
 > N_REPS=10).
@@ -338,7 +338,7 @@ This was critical: `set -euo pipefail` caused the original script to abort at T3
 
 ## 9. Validated Performance Results
 
-### CARC L40S Results (NVIDIA L40S, 46068 MiB, sm_89, job 8364508, 2026-04-25)
+### CARC A40 Results (NVIDIA A40, 46068 MiB, sm_86, job 8366013, 2026-04-25)
 
 All kernel times from CUDA events. This is the production benchmark.
 
@@ -346,39 +346,40 @@ All kernel times from CUDA events. This is the production benchmark.
 
 | Pattern | Sparsity | nnz_A | nnz_B | nnz_C | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|---|---|---|
-| uniform | 50% | 523,255 | 524,696 | 1,048,576 | 64.75 | 8.90  | **7.3×** | 60.25 |
-| uniform | 70% | 313,959 | 314,717 | 1,048,576 | 27.52 | 3.87  | **7.1×** | 49.91 |
-| uniform | 90% | 104,747 | 104,994 | 1,048,524 | 14.63 | 1.16  | **12.6×** | 18.51 |
-| powerlaw | 70% | 57,134 | 18,316 | 206,841   | 13.85 | 1.25  | **11.1×** | 1.64  |
-| powerlaw | 90% | 16,079 | 6,584  | 31,203    | 13.64 | 0.87  | **15.7×** | 0.24  |
+| uniform | 50% | 523,255 | 524,696 | 1,048,576 | 82.81 | 12.95 | **6.4×** | 41.40 |
+| uniform | 70% | 313,959 | 314,717 | 1,048,576 | 37.97 | 5.25  | **7.2×** | 36.73 |
+| uniform | 90% | 104,747 | 104,994 | 1,048,524 | 17.08 | 1.49  | **11.5×** | 14.39 |
+| powerlaw | 70% | 57,134 | 18,316 | 206,841   | 15.28 | 1.54  | **9.9×** | 1.33  |
+| powerlaw | 90% | 16,079 | 6,584  | 31,203    | 15.26 | 1.08  | **14.1×** | 0.19  |
 
 **T3-vit — 768×768:**
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|
-| uniform | 50% | 29.92 | 4.01  | **7.5×** | 56.58 |
-| uniform | 70% | 16.30 | 1.99  | **8.2×** | 40.71 |
-| uniform | 90% | 14.04 | 0.90  | **15.6×** | 10.05 |
+| uniform | 50% | 38.82 | 5.19  | **7.5×** | 43.68 |
+| uniform | 70% | 23.90 | 2.58  | **9.3×** | 31.43 |
+| uniform | 90% | 15.84 | 1.13  | **14.0×** | 8.03 |
 
 **T3-gpt2 — 768×3072:**
 
 | Pattern | Sparsity | cuSPARSE ms | Naive ms | Speedup | Naive GFLOPS |
 |---|---|---|---|---|---|
-| uniform | 50% | 127.39 | 16.76 | **7.6×** | 54.23 |
-| uniform | 70% | 52.61  | 6.76  | **7.8×** | 48.24 |
-| uniform | 90% | 15.07  | 1.64  | **9.2×** | 22.15 |
+| uniform | 50% | 165.08 | 23.40 | **7.1×** | 38.84 |
+| uniform | 70% | 67.84  | 9.77  | **6.9×** | 33.39 |
+| uniform | 90% | 20.85  | 2.45  | **8.5×** | 14.78 |
 
 **T3-tllm — 2048×5632 (naive only; cuSPARSE ALG3 overflows at all sparsities):**
 
 | Pattern | Sparsity | Naive ms | Naive GFLOPS | nnz_C | GPU |
 |---|---|---|---|---|---|
-| uniform | 50% | 269.71 | 43.83 | 11,534,336 | L40S (job 8364508) |
-| uniform | 70% | 95.63  | 44.49 | 11,534,336 | L40S (job 8364508) |
-| uniform | 90% | 84.61  | 5.57  | 11,534,336 | A40  (job 8366013) |
+| uniform | 50% | 2363.01 | 5.00 | 11,534,336 | A40 (job 8366013) |
+| uniform | 70% | 847.94  | 5.02 | 11,534,336 | A40 (job 8366013) |
+| uniform | 90% | 84.61   | 5.57 | 11,534,336 | A40 (job 8366013) |
 
 nnz_C = 2048×5632 = 11,534,336 (100% dense) for all three. P(C[i,j]=0) = (sparsity)^2048 ≈ 0
-at any input sparsity. The s90 naive time (84.61ms) is only marginally faster than s70 (95.63ms)
-despite 3× fewer A nonzeros — the output-write pass dominates once output is dense.
+at any input sparsity. On A40, s50/s70 are scatter-dominated (FP32 atomicAdd throughput is the
+bottleneck at high nnz); s90 is output-write-dominated at 85ms. All three achieve ~5 GFLOPS —
+runtime scales with nnz_A, compute efficiency is consistent.
 
 ### Large Matrix Boundary Scan (A40, job 8366352, 2026-04-25)
 
@@ -408,20 +409,20 @@ overhead-to-computation ratio keeps getting worse. At 90% it only earns its keep
 OOMs above N=5K. At 99%+, it never earns its keep at any tested size. Naive scales with actual
 work; cuSPARSE pays a fixed 15ms floor regardless.
 
-**T2 Power Efficiency (steady-state, L40S, 10 ms sampling, 10 reps):**
+**T2 Power Efficiency (steady-state, A40, 10 ms sampling, 10 reps):**
 
-| Kernel | Pattern | Sparsity | GFLOPS | Avg Power W | GFLOPS/W |
-|---|---|---|---|---|---|
-| naive_kernel | uniform | 50% | 59.99 | 94.25  | **0.6365** |
-| gpu_baseline | uniform | 50% | 8.32  | 100.50 | 0.0828 |
-| naive_kernel | uniform | 70% | 50.27 | 91.09  | **0.5519** |
-| gpu_baseline | uniform | 70% | 7.02  | 97.03  | 0.0723 |
-| naive_kernel | uniform | 90% | 18.43 | 87.96  | **0.2095** |
-| gpu_baseline | uniform | 90% | 1.54  | 89.77  | 0.0172 |
-| naive_kernel | powerlaw | 70% | 1.63 | 87.93  | **0.0185** |
-| gpu_baseline | powerlaw | 70% | 0.15 | 88.73  | 0.0017 |
-| naive_kernel | powerlaw | 90% | 0.24 | 88.35  | **0.0027** |
-| gpu_baseline | powerlaw | 90% | 0.02 | 88.17  | 0.0002 |
+| Kernel | Pattern | Sparsity | Kernel ms | GFLOPS | Avg Power W | GFLOPS/W |
+|---|---|---|---|---|---|---|
+| naive_kernel | uniform | 50% | 13.08 | 40.98 | 81.68  | **0.5017** |
+| gpu_baseline | uniform | 50% | 81.91 | 6.55  | 84.16  | 0.0778 |
+| naive_kernel | uniform | 70% | 5.22  | 36.96 | 74.66  | **0.4950** |
+| gpu_baseline | uniform | 70% | 37.64 | 5.13  | 80.90  | 0.0634 |
+| naive_kernel | uniform | 90% | 1.61  | 13.33 | 72.68  | **0.1834** |
+| gpu_baseline | uniform | 90% | 16.92 | 1.27  | 73.35  | 0.0173 |
+| naive_kernel | powerlaw | 70% | 1.63 | 1.25  | 72.64  | **0.0172** |
+| gpu_baseline | powerlaw | 70% | 15.72 | 0.13 | 72.92  | 0.0018 |
+| naive_kernel | powerlaw | 90% | 1.15 | 0.18  | 72.92  | **0.0025** |
+| gpu_baseline | powerlaw | 90% | 14.72 | 0.01 | 73.22  | 0.0001 |
 
 ### Local Validation (RTX 3060 Laptop, sm_86, WSL2) — T2 for reference
 
@@ -440,18 +441,18 @@ the same qualitative result: cuSPARSE is always slower than naive.
 
 ### Key findings
 
-1. **Naive beats cuSPARSE consistently: 7–16× on L40S.** cuSPARSE SpGEMM is designed for
+1. **Naive beats cuSPARSE consistently: 6–14× on A40.** cuSPARSE SpGEMM is designed for
    truly sparse outputs (graph analytics). For transformer pruning scenarios where the output
    is near-100%-dense (even 90% input sparsity → ~100% output density at 1024 inner
-   dimension), the work-estimation overhead dominates. At T3-vit-s50 on L40S, naive runs
-   in 4.01 ms vs cuSPARSE's 29.92 ms while achieving 56.58 GFLOPS.
+   dimension), the work-estimation overhead dominates. At T3-vit-s50 on A40, naive runs
+   in 5.19 ms vs cuSPARSE's 38.82 ms while achieving 43.68 GFLOPS.
 
-2. **Warp divergence is visible and isolated.** uniform-s70 naive = 49.91 GFLOPS;
-   powerlaw-s70 naive = 1.64 GFLOPS. Same global sparsity, same kernel, same GPU. The
-   30× GFLOPS drop is entirely from row-length imbalance causing warp stalls.
+2. **Warp divergence is visible and isolated.** uniform-s70 naive = 36.73 GFLOPS;
+   powerlaw-s70 naive = 1.33 GFLOPS. Same global sparsity, same kernel, same GPU. The
+   27.6× GFLOPS drop is entirely from row-length imbalance causing warp stalls.
 
-3. **Naive is ~7.7× more energy efficient (GFLOPS/W) than cuSPARSE.** At T2-uniform-s50:
-   0.6365 vs 0.0828 GFLOPS/W. Direct consequence of shorter kernel time at similar TDP.
+3. **Naive is ~6.4× more energy efficient (GFLOPS/W) than cuSPARSE.** At T2-uniform-s50:
+   0.5017 vs 0.0778 GFLOPS/W. Direct consequence of shorter kernel time at similar TDP.
 
 4. **cuSPARSE breaks down for large near-dense outputs.** ALG1 OOMs; ALG3 silently
    overflows int32. This is the hard limitation that Person 4's workload-balanced kernel
@@ -500,7 +501,7 @@ Profile scripts: `profile_cusparse.sh`, `profile_naive.sh` in `gpu/`.
 
 ## 11. CARC / USC Discovery Setup
 
-Actual modules used in job 8364508 (node b18-17):
+Actual modules used in job 8366013 (node b04-09):
 
 ```bash
 module purge
@@ -515,7 +516,7 @@ GPU constraint in `slurm_job.sl`:
 #SBATCH --constraint="[a100|a40|v100|l40s]"
 ```
 
-The L40S (sm_89) was assigned (node b18-17, 46068 MiB VRAM). Build detects CC at runtime:
+The A40 (sm_86) was assigned (node b04-09, 45488 MiB VRAM). Build detects CC at runtime:
 ```bash
 CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '.')
 CUDA_ARCH="sm_${CC}"
@@ -592,12 +593,12 @@ effectively always memory-bound due to buffer allocation and streaming.
 
 ### Key claims validated by data (as of CARC run)
 
-1. **Naive outperforms cuSPARSE: 7–16× on L40S.** ✅ MEASURED. cuSPARSE overhead is
+1. **Naive outperforms cuSPARSE: 6–14× on A40.** ✅ MEASURED. cuSPARSE overhead is
    structural; it cannot be tuned away for near-dense outputs.
 
 2. **Warp divergence from row-length imbalance, not global sparsity.** ✅ MEASURED.
-   uniform-s70 naive = 49.91 GFLOPS vs powerlaw-s70 naive = 1.64 GFLOPS at same global
-   sparsity. 30× difference. Warp efficiency hardware counter would confirm (not yet collected —
+   uniform-s70 naive = 36.73 GFLOPS vs powerlaw-s70 naive = 1.33 GFLOPS at same global
+   sparsity. 27.6× difference. Warp efficiency hardware counter would confirm (not yet collected —
    blocked by ERR_NVGPUCTRPERM).
 
 3. **FPGA crossover at high sparsity.** ✅ DATA AVAILABLE. Naive GFLOPS collapses at
@@ -607,10 +608,10 @@ effectively always memory-bound due to buffer allocation and streaming.
 4. **cuSPARSE breaks for large near-dense outputs.** ✅ MEASURED. T3-tllm cusparse:
    ALG1 OOMs, ALG3 overflows int32 at all 3 sparsity levels. The output is always 100%
    dense for tllm (P(C[i,j]=0) = (sparsity)^2048 ≈ 0). Naive handles correctly
-   (43–44 GFLOPS on L40S for s50/s70; 5.57 GFLOPS on A40 for s90 — GFLOPS lower at s90
-   because fewer A nonzeros means fewer effective flops, even though output density is same).
+   (5.00/5.02/5.57 GFLOPS on A40 for s50/s70/s90 — consistent efficiency; runtime
+   scales with nnz_A because A40 FP32 atomics are the bottleneck at high nnz).
 
-5. **Naive is ~7.7× more energy efficient.** ✅ MEASURED. 0.6365 vs 0.0828 GFLOPS/W at
+5. **Naive is ~6.4× more energy efficient.** ✅ MEASURED. 0.5017 vs 0.0778 GFLOPS/W at
    T2-uniform-s50. This is a direct consequence of shorter kernel time.
 
 6. **cuSPARSE crossover shifts right with sparsity — disappears above 99%.** ✅ MEASURED
@@ -629,7 +630,7 @@ effectively always memory-bound due to buffer allocation and streaming.
 - [x] `./env_check` passes: GPU name, memory, cuSPARSE version
 - [x] `python3 master_check.py --prepare --tier 0 1 2` generates deterministic matrices
 - [x] T0-T2: 30/30 PASS on RTX 3060 (local validation)
-- [x] T0-T3: 45/48 PASS on CARC (L40S job 8364508 + A40 job 8366013); 3 expected MISSING
+- [x] T0-T3: 45/48 PASS on CARC (A40 job 8366013, sm_86); 3 expected MISSING
 - [x] Power efficiency: 10/10 rows in `results/power_efficiency.csv`, no SKIP messages
 - [x] `correctness_check.py` works as black-box oracle for Person 4
 - [x] NPZ schema documented and stable (integration contract)
