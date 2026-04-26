@@ -27,6 +27,7 @@ Workflow:
 
 import sys
 import os
+import re
 import argparse
 import numpy as np
 import scipy.sparse as sp
@@ -133,6 +134,19 @@ def make_reference(A, B, ref_path):
     np.savez(ref_path, C=C, shape=np.array(C.shape, dtype=np.int32))
 
 
+def parse_timing_from_log(log_path):
+    """Return (kernel_ms, gflops) parsed from a kernel's stdout log, or (None, None)."""
+    if not os.path.exists(log_path):
+        return None, None
+    with open(log_path) as f:
+        content = f.read()
+    m_ms = re.search(r'kernel=([\d.e+\-]+)ms', content)
+    m_gf = re.search(r'([\d.]+)\s+GFLOPS', content)
+    kernel_ms = float(m_ms.group(1)) if m_ms else None
+    gflops    = float(m_gf.group(1)) if m_gf else None
+    return kernel_ms, gflops
+
+
 def validate(out_path, ref_path, tol=CORRECTNESS_TOL):
     if not os.path.exists(out_path):
         return "MISSING", None, None
@@ -216,12 +230,13 @@ def cmd_prepare(kernels):
     ]
 
     for n, (label, kname, binary, a_path, b_path, out_path) in enumerate(commands, 1):
+        log_path = os.path.join(RESULTS_DIR, f"{label}_{kname}.log")
         script_lines += [
             f"echo ''",
             f"echo '========================================'",
             f"echo '[{n}/{total}] {label} [{kname}]'",
             f"echo '========================================'",
-            f"if {binary} {a_path} {b_path} {out_path}; then",
+            f"if {binary} {a_path} {b_path} {out_path} 2>&1 | tee {log_path}; then",
             f"  _PASS=$((_PASS+1))",
             f"else",
             f"  echo 'WARNING: [{n}/{total}] {label} [{kname}] failed — continuing'",
@@ -261,23 +276,24 @@ def cmd_check(kernels, tol=CORRECTNESS_TOL, csv_out=None):
 
         for kname in kernels:
             out_path = os.path.join(RESULTS_DIR, f"{label}_{kname}_out.npz")
+            log_path = os.path.join(RESULTS_DIR, f"{label}_{kname}.log")
             status, max_err, nnz_C = validate(out_path, ref_path, tol)
             err_str = f"{max_err:.2e}" if max_err is not None else "—"
-            rows.append((label, kname, status, err_str, nnz_A, nnz_B, nnz_C))
+            kernel_ms, gflops = parse_timing_from_log(log_path)
+            rows.append((label, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops))
 
     if not rows:
         print("No results found. Run --prepare first, then run GPU binaries.")
         return
 
-    header = f"{'Label':<28} {'Kernel':<10} {'Status':<20} {'MaxErr':>10}  {'nnz_A':>8}  {'nnz_B':>8}  {'nnz_C':>8}"
+    header = f"{'Label':<28} {'Kernel':<10} {'Status':<20} {'MaxErr':>10}  {'ms':>8}  {'GFLOPS':>7}"
     print("\n" + "=" * len(header))
     print(header)
     print("-" * len(header))
-    for label, kname, status, err_str, nnz_A, nnz_B, nnz_C in rows:
-        nnz_a_s = str(nnz_A) if nnz_A is not None else "?"
-        nnz_b_s = str(nnz_B) if nnz_B is not None else "?"
-        nnz_c_s = str(nnz_C) if nnz_C is not None else "—"
-        print(f"{label:<28} {kname:<10} {status:<20} {err_str:>10}  {nnz_a_s:>8}  {nnz_b_s:>8}  {nnz_c_s:>8}")
+    for label, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops in rows:
+        ms_str = f"{kernel_ms:.2f}" if kernel_ms is not None else "—"
+        gf_str = f"{gflops:.2f}"   if gflops    is not None else "—"
+        print(f"{label:<28} {kname:<10} {status:<20} {err_str:>10}  {ms_str:>8}  {gf_str:>7}")
     print("=" * len(header))
 
     total   = len(rows)
@@ -286,14 +302,24 @@ def cmd_check(kernels, tol=CORRECTNESS_TOL, csv_out=None):
     failed  = total - passed - missing
     print(f"\nTotal: {total}  PASS: {passed}  FAIL: {failed}  MISSING: {missing}\n")
 
-    # Write CSV
+    # Write correctness CSV
     csv_path = csv_out or os.path.join(RESULTS_DIR, "real_data_results.csv")
     with open(csv_path, "w") as f:
         f.write("label,kernel,status,max_err,nnz_A,nnz_B,nnz_C\n")
-        for label, kname, status, err_str, nnz_A, nnz_B, nnz_C in rows:
+        for label, kname, status, err_str, nnz_A, nnz_B, nnz_C, _, _ in rows:
             f.write(f"{label},{kname},{status},{err_str},"
-                    f"{nnz_A or ''},{ nnz_B or ''},{nnz_C or ''}\n")
-    print(f"CSV written to: {csv_path}")
+                    f"{nnz_A or ''},{nnz_B or ''},{nnz_C or ''}\n")
+    print(f"Correctness CSV → {csv_path}")
+
+    # Write timing CSV
+    timing_path = os.path.join(RESULTS_DIR, "real_data_timing.csv")
+    with open(timing_path, "w") as f:
+        f.write("label,kernel,kernel_ms,gflops\n")
+        for label, kname, _, _, _, _, _, kernel_ms, gflops in rows:
+            ms_str = f"{kernel_ms:.4f}" if kernel_ms is not None else ""
+            gf_str = f"{gflops:.4f}"   if gflops    is not None else ""
+            f.write(f"{label},{kname},{ms_str},{gf_str}\n")
+    print(f"Timing CSV      → {timing_path}")
 
     return failed == 0
 
