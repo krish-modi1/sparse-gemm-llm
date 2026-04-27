@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstring>
 #include "csr_io.h"
+#include <fstream>
+#include <chrono>
 
 #define CHECK_CUDA(call) \
     if ((call) != cudaSuccess) { \
@@ -182,9 +184,13 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    
+
     CsrHost A, B;
     load_csr_npz(argv[1], A);
     load_csr_npz(argv[2], B);
+
+    auto total_start = std::chrono::high_resolution_clock::now();
 
     std::vector<int> keys;
     std::vector<float> vals;
@@ -298,7 +304,14 @@ int main(int argc, char** argv) {
     CsrHost out;
     dense_to_csr(dense, A.rows, B.cols, out);
 
+    auto total_end = std::chrono::high_resolution_clock::now();
+
     save_csr_npz(argv[3], out);
+
+    
+
+    float total_sec = std::chrono::duration<float>(total_end - total_start).count();
+    float total_ms  = total_sec * 1000.0f;
 
     float kernel_only_ms = mark1_ms + shared_ms + mark2_ms + final_ms;
 
@@ -326,5 +339,67 @@ int main(int argc, char** argv) {
     cudaFree(d_mis);
     cudaFree(d_out);
 
+    float kernel_sec = kernel_only_ms / 1000.0f;
+    float kernel_gflops = (2.0f * n) / (kernel_sec * 1e9);
+
+    
+    float total_gflops = (2.0f * n) / (total_sec * 1e9);
+
+    float products_per_sec_kernel = n / kernel_sec;
+    float products_per_sec_total  = n / total_sec;
+
+    // =======================
+    // CSV LOGGING 
+    // =======================
+
+    std::string csv_path = "results/balanced_results.csv";
+
+    // create directory if needed
+    system("mkdir -p results");
+
+    bool file_exists = std::ifstream(csv_path).good();
+    std::ofstream csv(csv_path, std::ios::app);
+
+    // header (only once)
+    if (!file_exists) {
+        csv << "A_FILE,B_FILE,OUT_FILE,"
+            << "A_ROWS,A_COLS,B_ROWS,B_COLS,"
+            << "A_NNZ,B_NNZ,C_NNZ,C_SPARSITY,"
+            << "NUM_PRODUCTS,NUM_PARTIALS,"
+            << "MARK1_MS,SHARED_REDUCE_MS,MARK2_MS,FINAL_REDUCE_MS,"
+            << "KERNEL_ONLY_MS,KERNEL_ONLY_SEC,TOTAL_MS,TOTAL_SEC,"
+            << "KERNEL_GFLOPS,TOTAL_GFLOPS,"
+            << "KERNEL_PRODUCTS_PER_SEC,TOTAL_PRODUCTS_PER_SEC\n";
+    }
+
+    // write row
+    csv << argv[1] << ","
+        << argv[2] << ","
+        << argv[3] << ","
+        << A.rows << ","
+        << A.cols << ","
+        << B.rows << ","
+        << B.cols << ","
+        << A.nnz << ","
+        << B.nnz << ","
+        << out.nnz << ","
+        << out.sparsity << ","
+        << n << ","
+        << pc << ","
+        << mark1_ms << ","
+        << shared_ms << ","
+        << mark2_ms << ","
+        << final_ms << ","
+        << kernel_only_ms << ","
+        << kernel_sec << ","
+        << total_ms << ","
+        << total_sec << ","
+        << kernel_gflops << ","
+        << total_gflops << ","
+        << products_per_sec_kernel << ","
+        << products_per_sec_total
+        << "\n";
+
+    csv.close();
     return 0;
 }
