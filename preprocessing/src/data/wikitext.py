@@ -5,28 +5,24 @@ from torch.utils.data import Dataset, DataLoader
 
 class WikiTextDataset(Dataset):
     def __init__(self, tokenizer, split="train", block_size=128):
-        raw_dataset = load_dataset(
-            "wikitext",
-            "wikitext-2-raw-v1",
-            split=split,
+        raw_dataset = load_dataset("wikitext", "wikitext-2-raw-v1", split=split)
+
+        full_text = "\n\n".join(
+            item["text"] for item in raw_dataset if item["text"].strip()
         )
 
-        texts = [
-            item["text"]
-            for item in raw_dataset
-            if len(item["text"].strip()) > 0
-        ]
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
 
-        tokenized = tokenizer(
-            texts,
-            truncation=True,
-            padding="max_length",
-            max_length=block_size,
+        token_ids = tokenizer(
+            full_text,
             return_tensors="pt",
-        )
+            add_special_tokens=False,
+        )["input_ids"][0]
 
-        self.input_ids = tokenized["input_ids"]
-        self.attention_mask = tokenized["attention_mask"]
+        n_chunks = len(token_ids) // block_size
+        self.input_ids = token_ids[: n_chunks * block_size].view(n_chunks, block_size)
+        self.attention_mask = torch.ones_like(self.input_ids)
         self.labels = self.input_ids.clone()
 
     def __len__(self):
@@ -77,5 +73,21 @@ def get_wikitext_calibration_loader(
         batch_size=batch_size,
         block_size=block_size,
         shuffle=True,
+        num_workers=num_workers,
+    )
+
+
+def get_wikitext_eval_loader(
+    tokenizer,
+    batch_size=4,
+    block_size=128,
+    num_workers=0,
+):
+    return get_wikitext_loader(
+        tokenizer=tokenizer,
+        split="test",
+        batch_size=batch_size,
+        block_size=block_size,
+        shuffle=False,
         num_workers=num_workers,
     )

@@ -14,7 +14,7 @@ OUTPUT_CSV="${RESULTS_DIR}/power_efficiency.csv"
 # 10ms samples capture steady-state power rather than driver-init noise.
 N_REPS=10
 
-echo "kernel,label,sparsity,kernel_ms,gflops,avg_power_W,gflops_per_W" > "$OUTPUT_CSV"
+echo "kernel,label,matrix_a,matrix_b,sparsity,kernel_ms,gflops,avg_power_W,gflops_per_W" > "$OUTPUT_CSV"
 
 run_and_measure() {
     local kernel_bin="$1"   # binary path (./gpu_baseline or ./gpu_baseline_alg3)
@@ -23,6 +23,8 @@ run_and_measure() {
     local sparsity="$4"     # 50, 70, or 90
     local a_file="$5"
     local b_file="$6"
+    local a_tag="$7"        # e.g. "query"
+    local b_tag="$8"        # e.g. "key"
 
     if [ ! -f "$a_file" ] || [ ! -f "$b_file" ]; then
         echo "SKIP  ${kernel_tag}  ${label}_s${sparsity}  (input files not found)"
@@ -72,7 +74,7 @@ run_and_measure() {
     printf "POWER  %-10s  %s_s%s:  %.2f GFLOPS / %s W = %s GFLOPS/W\n" \
         "$kernel_tag" "$label" "$sparsity" "${gflops:-0}" "$avg_power" "$gflops_per_w"
 
-    echo "${kernel_tag},${label}_s${sparsity},${sparsity},${kernel_ms:-},${gflops:-},${avg_power},${gflops_per_w}" \
+    echo "${kernel_tag},${label}_s${sparsity},${a_tag},${b_tag},${sparsity},${kernel_ms:-},${gflops:-},${avg_power},${gflops_per_w}" \
         >> "$OUTPUT_CSV"
 }
 
@@ -82,7 +84,7 @@ echo "Warming up GPU..."
 echo ""
 
 # ── Layer pair definitions ────────────────────────────────────────────────────
-# Format: label  sparsity  a_path  b_path  use_alg3(0/1)
+# Format: label  sparsity  a_path  b_path  a_tag  b_tag
 # Layer 5 is the representative middle layer for all three models.
 
 for S in 50 70 90; do
@@ -91,55 +93,67 @@ for S in 50 70 90; do
     # ViT QK: query (768×768) × key (768×768)
     run_and_measure "./gpu_baseline" "cusparse" "vit_qk_l5" "$S" \
         "${VIT_DIR}/vit__encoder__layer__5__attention__attention__query.npz" \
-        "${VIT_DIR}/vit__encoder__layer__5__attention__attention__key.npz"
+        "${VIT_DIR}/vit__encoder__layer__5__attention__attention__key.npz" \
+        "query" "key"
     run_and_measure "./naive_kernel" "naive" "vit_qk_l5" "$S" \
         "${VIT_DIR}/vit__encoder__layer__5__attention__attention__query.npz" \
-        "${VIT_DIR}/vit__encoder__layer__5__attention__attention__key.npz"
+        "${VIT_DIR}/vit__encoder__layer__5__attention__attention__key.npz" \
+        "query" "key"
 
-    # ViT MLP: output (768×3072) × intermediate (3072×768)
+    # ViT MLP: intermediate (3072×768) × output (768×3072)
     run_and_measure "./gpu_baseline" "cusparse" "vit_mlp_l5" "$S" \
+        "${VIT_DIR}/vit__encoder__layer__5__intermediate__dense.npz" \
         "${VIT_DIR}/vit__encoder__layer__5__output__dense.npz" \
-        "${VIT_DIR}/vit__encoder__layer__5__intermediate__dense.npz"
+        "intermediate" "output"
     run_and_measure "./naive_kernel" "naive" "vit_mlp_l5" "$S" \
+        "${VIT_DIR}/vit__encoder__layer__5__intermediate__dense.npz" \
         "${VIT_DIR}/vit__encoder__layer__5__output__dense.npz" \
-        "${VIT_DIR}/vit__encoder__layer__5__intermediate__dense.npz"
+        "intermediate" "output"
 
     TLLM_DIR="${REAL_DIR}/tinyllama/wanda/sparsity_${S}"
 
     # TinyLlama QO: q_proj (2048×2048) × o_proj (2048×2048)
     run_and_measure "./gpu_baseline" "cusparse" "tllm_qo_l10" "$S" \
         "${TLLM_DIR}/model__layers__10__self_attn__q_proj.npz" \
-        "${TLLM_DIR}/model__layers__10__self_attn__o_proj.npz"
+        "${TLLM_DIR}/model__layers__10__self_attn__o_proj.npz" \
+        "q_proj" "o_proj"
     run_and_measure "./naive_kernel" "naive" "tllm_qo_l10" "$S" \
         "${TLLM_DIR}/model__layers__10__self_attn__q_proj.npz" \
-        "${TLLM_DIR}/model__layers__10__self_attn__o_proj.npz"
+        "${TLLM_DIR}/model__layers__10__self_attn__o_proj.npz" \
+        "q_proj" "o_proj"
 
     # TinyLlama DG: down_proj (2048×5632) × gate_proj (5632×2048)
     # Uses ALG3 for cuSPARSE to avoid int32 overflow on inner dim 5632
     run_and_measure "./gpu_baseline_alg3" "cusparse" "tllm_dg_l10" "$S" \
         "${TLLM_DIR}/model__layers__10__mlp__down_proj.npz" \
-        "${TLLM_DIR}/model__layers__10__mlp__gate_proj.npz"
+        "${TLLM_DIR}/model__layers__10__mlp__gate_proj.npz" \
+        "down_proj" "gate_proj"
     run_and_measure "./naive_kernel" "naive" "tllm_dg_l10" "$S" \
         "${TLLM_DIR}/model__layers__10__mlp__down_proj.npz" \
-        "${TLLM_DIR}/model__layers__10__mlp__gate_proj.npz"
+        "${TLLM_DIR}/model__layers__10__mlp__gate_proj.npz" \
+        "down_proj" "gate_proj"
 
     GPT2_DIR="${REAL_DIR}/gpt2/wanda/sparsity_${S}"
 
     # GPT-2 Attn: c_attn (2304×768) × c_proj (768×768)
     run_and_measure "./gpu_baseline" "cusparse" "gpt2_attn_l5" "$S" \
         "${GPT2_DIR}/transformer__h__5__attn__c_attn.npz" \
-        "${GPT2_DIR}/transformer__h__5__attn__c_proj.npz"
+        "${GPT2_DIR}/transformer__h__5__attn__c_proj.npz" \
+        "c_attn" "c_proj"
     run_and_measure "./naive_kernel" "naive" "gpt2_attn_l5" "$S" \
         "${GPT2_DIR}/transformer__h__5__attn__c_attn.npz" \
-        "${GPT2_DIR}/transformer__h__5__attn__c_proj.npz"
+        "${GPT2_DIR}/transformer__h__5__attn__c_proj.npz" \
+        "c_attn" "c_proj"
 
-    # GPT-2 MLP: c_proj_mlp (768×3072) × c_fc (3072×768)
+    # GPT-2 MLP: c_fc (3072×768) × c_proj_mlp (768×3072)
     run_and_measure "./gpu_baseline" "cusparse" "gpt2_mlp_l5" "$S" \
+        "${GPT2_DIR}/transformer__h__5__mlp__c_fc.npz" \
         "${GPT2_DIR}/transformer__h__5__mlp__c_proj.npz" \
-        "${GPT2_DIR}/transformer__h__5__mlp__c_fc.npz"
+        "c_fc" "c_proj_mlp"
     run_and_measure "./naive_kernel" "naive" "gpt2_mlp_l5" "$S" \
+        "${GPT2_DIR}/transformer__h__5__mlp__c_fc.npz" \
         "${GPT2_DIR}/transformer__h__5__mlp__c_proj.npz" \
-        "${GPT2_DIR}/transformer__h__5__mlp__c_fc.npz"
+        "c_fc" "c_proj_mlp"
 done
 
 echo ""

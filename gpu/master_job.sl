@@ -29,7 +29,7 @@ module load python/3.14.2
 
 pip install --user --quiet --disable-pip-version-check numpy scipy
 pip install --user --quiet --disable-pip-version-check \
-    torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install --user --quiet --disable-pip-version-check \
     transformers datasets accelerate tqdm pillow
 echo ""
@@ -169,18 +169,22 @@ python3 "$PREPROC/main_extract_sparse.py" \
     --num_calib_batches 4 --batch_size 4
 echo ""
 
-echo "=== TinyLlama (wikitext2, wanda) ==="
+echo "=== TinyLlama (wikitext2, wanda) + perplexity eval ==="
 python3 "$PREPROC/main_extract_sparse.py" \
     --model tinyllama --dataset wikitext2 --pruning wanda \
     --output_dir "$SLURM_SUBMIT_DIR/data/real" \
-    --num_calib_batches 4 --batch_size 4
+    --num_calib_batches 4 --batch_size 4 \
+    --eval --num_eval_batches 32 \
+    --eval_output_dir "$SLURM_SUBMIT_DIR/results"
 echo ""
 
-echo "=== GPT-2 (wikitext2, wanda) ==="
+echo "=== GPT-2 (wikitext2, wanda) + perplexity eval ==="
 python3 "$PREPROC/main_extract_sparse.py" \
     --model gpt2 --dataset wikitext2 --pruning wanda \
     --output_dir "$SLURM_SUBMIT_DIR/data/real" \
-    --num_calib_batches 4 --batch_size 4
+    --num_calib_batches 4 --batch_size 4 \
+    --eval --num_eval_batches 32 \
+    --eval_output_dir "$SLURM_SUBMIT_DIR/results"
 echo ""
 
 # ════════════════════════════════════════════════════════════════════════════════
@@ -233,7 +237,8 @@ for CSV in \
     results/crossover_results.csv \
     results/real_data_results.csv \
     results/real_data_timing.csv \
-    results/power_efficiency.csv; do
+    results/power_efficiency.csv \
+    results/pruned_eval.csv; do
     if [ -f "$CSV" ]; then
         ROWS=$(wc -l < "$CSV")
         echo "  ✓  $CSV  ($((ROWS-1)) data rows)"

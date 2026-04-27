@@ -6,8 +6,8 @@ Uses real sparse weight matrices from Person 5's pruning pipeline:
 
 Layer pairs tested:
   ViT  (layers 0, 5, 11 × sparsities 50/70/90%):
-    vit_qk_lN_sS   — query (768×768)  ×  key (768×768)   → (768×768)
-    vit_mlp_lN_sS  — output (768×3072) × intermediate (3072×768) → (768×768)
+    vit_qk_lN_sS   — query (768×768)    × key (768×768)         → (768×768)
+    vit_mlp_lN_sS  — intermediate (3072×768) × output (768×3072) → (3072×3072)
 
   TinyLlama (layers 0, 10, 21 × sparsities 50/70/90%):
     tllm_qo_lN_sS  — q_proj (2048×2048) × o_proj (2048×2048) → (2048×2048)
@@ -86,34 +86,38 @@ def _gpt2_path(layer, sparsity, part):
 
 
 def build_pairs():
-    """Return list of (label, a_path, b_path) for all real-data layer pairs."""
+    """Return list of (label, a_path, b_path, a_tag, b_tag) for all real-data layer pairs."""
     pairs = []
     for layer in VIT_LAYERS:
         for s in SPARSITIES:
             pairs.append((f"vit_qk_l{layer}_s{s}",
                           _vit_path(layer, s, "query"),
-                          _vit_path(layer, s, "key")))
+                          _vit_path(layer, s, "key"),
+                          "query", "key"))
             pairs.append((f"vit_mlp_l{layer}_s{s}",
+                          _vit_path(layer, s, "intermediate"),
                           _vit_path(layer, s, "output"),
-                          _vit_path(layer, s, "intermediate")))
+                          "intermediate", "output"))
     for layer in TLLM_LAYERS:
         for s in SPARSITIES:
             pairs.append((f"tllm_qo_l{layer}_s{s}",
                           _tllm_path(layer, s, "q_proj"),
-                          _tllm_path(layer, s, "o_proj")))
+                          _tllm_path(layer, s, "o_proj"),
+                          "q_proj", "o_proj"))
             pairs.append((f"tllm_dg_l{layer}_s{s}",
                           _tllm_path(layer, s, "down_proj"),
-                          _tllm_path(layer, s, "gate_proj")))
+                          _tllm_path(layer, s, "gate_proj"),
+                          "down_proj", "gate_proj"))
     for layer in GPT2_LAYERS:
         for s in SPARSITIES:
-            # c_attn (2304×768) × c_proj (768×768) → (2304×768)
             pairs.append((f"gpt2_attn_l{layer}_s{s}",
                           _gpt2_path(layer, s, "c_attn"),
-                          _gpt2_path(layer, s, "c_proj")))
-            # c_proj_mlp (768×3072) × c_fc (3072×768) → (768×768)
+                          _gpt2_path(layer, s, "c_proj"),
+                          "c_attn", "c_proj"))
             pairs.append((f"gpt2_mlp_l{layer}_s{s}",
+                          _gpt2_path(layer, s, "c_fc"),
                           _gpt2_path(layer, s, "c_proj_mlp"),
-                          _gpt2_path(layer, s, "c_fc")))
+                          "c_fc", "c_proj_mlp"))
     return pairs
 
 
@@ -176,7 +180,7 @@ def cmd_prepare(kernels):
     missing = [p for p in pairs if not os.path.exists(p[1]) or not os.path.exists(p[2])]
     if missing:
         print("WARNING: the following pairs have missing input files (model not extracted):")
-        for label, a, b in missing:
+        for label, a, b, a_tag, b_tag in missing:
             for path in [a, b]:
                 if not os.path.exists(path):
                     print(f"  MISSING  {path}")
@@ -186,7 +190,7 @@ def cmd_prepare(kernels):
     print(f"Preparing {len(pairs)} layer pairs × {len(kernels)} kernels "
           f"= {len(pairs)*len(kernels)} GPU invocations\n")
 
-    for label, a_path, b_path in pairs:
+    for label, a_path, b_path, a_tag, b_tag in pairs:
         if not os.path.exists(a_path) or not os.path.exists(b_path):
             print(f"  SKIP  {label}  (input files not found)")
             continue
@@ -204,13 +208,13 @@ def cmd_prepare(kernels):
 
         sp_A = float(np.load(a_path)["sparsity"])
         sp_B = float(np.load(b_path)["sparsity"])
-        print(f"  {label:<28}  A={A.shape} nnz={A.nnz}  B={B.shape} nnz={B.nnz}  "
-              f"sp_A={sp_A:.2f} sp_B={sp_B:.2f}")
+        print(f"  {label:<28}  A={a_tag}({A.shape}) nnz={A.nnz}  ×  "
+              f"B={b_tag}({B.shape}) nnz={B.nnz}  sp={sp_A:.2f}/{sp_B:.2f}")
 
         for kname in kernels:
             out_path = os.path.join(RESULTS_DIR, f"{label}_{kname}_out.npz")
             binary   = KERNELS[kname]
-            commands.append((label, kname, binary, a_path, b_path, out_path))
+            commands.append((label, kname, binary, a_path, b_path, out_path, a_tag, b_tag))
 
     total = len(commands)
     script_lines = [
@@ -229,12 +233,12 @@ def cmd_prepare(kernels):
         "",
     ]
 
-    for n, (label, kname, binary, a_path, b_path, out_path) in enumerate(commands, 1):
+    for n, (label, kname, binary, a_path, b_path, out_path, a_tag, b_tag) in enumerate(commands, 1):
         log_path = os.path.join(RESULTS_DIR, f"{label}_{kname}.log")
         script_lines += [
             f"echo ''",
             f"echo '========================================'",
-            f"echo '[{n}/{total}] {label} [{kname}]'",
+            f"echo '[{n}/{total}] {label} [{kname}]  A={a_tag} x B={b_tag}'",
             f"echo '========================================'",
             f"if {binary} {a_path} {b_path} {out_path} 2>&1 | tee {log_path}; then",
             f"  _PASS=$((_PASS+1))",
@@ -266,7 +270,7 @@ def cmd_check(kernels, tol=CORRECTNESS_TOL, csv_out=None):
     pairs = build_pairs()
     rows  = []
 
-    for label, a_path, b_path in pairs:
+    for label, a_path, b_path, a_tag, b_tag in pairs:
         ref_path = os.path.join(REAL_REF_DIR, f"{label}_ref.npz")
         if not os.path.exists(ref_path):
             continue
@@ -280,7 +284,7 @@ def cmd_check(kernels, tol=CORRECTNESS_TOL, csv_out=None):
             status, max_err, nnz_C = validate(out_path, ref_path, tol)
             err_str = f"{max_err:.2e}" if max_err is not None else "—"
             kernel_ms, gflops = parse_timing_from_log(log_path)
-            rows.append((label, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops))
+            rows.append((label, a_tag, b_tag, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops))
 
     if not rows:
         print("No results found. Run --prepare first, then run GPU binaries.")
@@ -290,35 +294,35 @@ def cmd_check(kernels, tol=CORRECTNESS_TOL, csv_out=None):
     print("\n" + "=" * len(header))
     print(header)
     print("-" * len(header))
-    for label, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops in rows:
+    for label, a_tag, b_tag, kname, status, err_str, nnz_A, nnz_B, nnz_C, kernel_ms, gflops in rows:
         ms_str = f"{kernel_ms:.2f}" if kernel_ms is not None else "—"
         gf_str = f"{gflops:.2f}"   if gflops    is not None else "—"
         print(f"{label:<28} {kname:<10} {status:<20} {err_str:>10}  {ms_str:>8}  {gf_str:>7}")
     print("=" * len(header))
 
     total   = len(rows)
-    passed  = sum(1 for r in rows if r[2] == "PASS")
-    missing = sum(1 for r in rows if r[2] == "MISSING")
+    passed  = sum(1 for r in rows if r[4] == "PASS")
+    missing = sum(1 for r in rows if r[4] == "MISSING")
     failed  = total - passed - missing
     print(f"\nTotal: {total}  PASS: {passed}  FAIL: {failed}  MISSING: {missing}\n")
 
     # Write correctness CSV
     csv_path = csv_out or os.path.join(RESULTS_DIR, "real_data_results.csv")
     with open(csv_path, "w") as f:
-        f.write("label,kernel,status,max_err,nnz_A,nnz_B,nnz_C\n")
-        for label, kname, status, err_str, nnz_A, nnz_B, nnz_C, _, _ in rows:
-            f.write(f"{label},{kname},{status},{err_str},"
+        f.write("label,matrix_a,matrix_b,kernel,status,max_err,nnz_A,nnz_B,nnz_C\n")
+        for label, a_tag, b_tag, kname, status, err_str, nnz_A, nnz_B, nnz_C, _, _ in rows:
+            f.write(f"{label},{a_tag},{b_tag},{kname},{status},{err_str},"
                     f"{nnz_A or ''},{nnz_B or ''},{nnz_C or ''}\n")
     print(f"Correctness CSV → {csv_path}")
 
     # Write timing CSV
     timing_path = os.path.join(RESULTS_DIR, "real_data_timing.csv")
     with open(timing_path, "w") as f:
-        f.write("label,kernel,kernel_ms,gflops\n")
-        for label, kname, _, _, _, _, _, kernel_ms, gflops in rows:
+        f.write("label,matrix_a,matrix_b,kernel,kernel_ms,gflops\n")
+        for label, a_tag, b_tag, kname, _, _, _, _, _, kernel_ms, gflops in rows:
             ms_str = f"{kernel_ms:.4f}" if kernel_ms is not None else ""
             gf_str = f"{gflops:.4f}"   if gflops    is not None else ""
-            f.write(f"{label},{kname},{ms_str},{gf_str}\n")
+            f.write(f"{label},{a_tag},{b_tag},{kname},{ms_str},{gf_str}\n")
     print(f"Timing CSV      → {timing_path}")
 
     return failed == 0

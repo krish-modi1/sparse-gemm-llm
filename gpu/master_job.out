@@ -1,31 +1,31 @@
 ==========================================
-SLURM_JOB_ID = 8377761
-SLURM_JOB_NODELIST = a02-20
-TMPDIR = /tmp/SLURM_8377761
+SLURM_JOB_ID = 8381571
+SLURM_JOB_NODELIST = d14-06
+TMPDIR = /tmp/SLURM_8381571
 ==========================================
 ==========================================
-SLURM_JOB_ID = 8377761
-Node:  a02-20.hpc.usc.edu
-GPU:   NVIDIA A40, 46068 MiB
+SLURM_JOB_ID = 8381571
+Node:  d14-06.hpc.usc.edu
+GPU:   Tesla V100-PCIE-32GB, 32768 MiB
 CUDA:  
-Start: Sun Apr 26 15:09:16 PDT 2026
+Start: Sun Apr 26 20:27:46 PDT 2026
 ==========================================
 
 
-GPU compute capability: 86 → sm_86
+GPU compute capability: 70 → sm_70
 
 ╔══════════════════════════════════════════╗
 ║  PHASE 1: Build                          ║
 ╚══════════════════════════════════════════╝
 rm -f env_check gpu_baseline gpu_baseline_alg3 naive_kernel
-nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets env_check.cu -o env_check -lcusparse -lcudart -lz
-nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets gpu_baseline.cu csr_io.cpp -o gpu_baseline -lcusparse -lcudart -lz
-nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets naive_kernel.cu csr_io.cpp -o naive_kernel -lcusparse -lcudart -lz
-nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo -Wno-deprecated-gpu-targets -DUSE_ALG3 gpu_baseline.cu csr_io.cpp -o gpu_baseline_alg3 -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_70 -lineinfo -Wno-deprecated-gpu-targets env_check.cu -o env_check -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_70 -lineinfo -Wno-deprecated-gpu-targets gpu_baseline.cu csr_io.cpp -o gpu_baseline -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_70 -lineinfo -Wno-deprecated-gpu-targets naive_kernel.cu csr_io.cpp -o naive_kernel -lcusparse -lcudart -lz
+nvcc -O3 -std=c++17 -arch=sm_70 -lineinfo -Wno-deprecated-gpu-targets -DUSE_ALG3 gpu_baseline.cu csr_io.cpp -o gpu_baseline_alg3 -lcusparse -lcudart -lz
 
 === Smoke test ===
-GPU: NVIDIA A40  (sm_86)
-Memory: 45488 MiB
+GPU: Tesla V100-PCIE-32GB  (sm_70)
+Memory: 32494 MiB
 cuSPARSE: OK  (version 12510)
 Environment check PASSED
 
@@ -82,59 +82,59 @@ Environment check PASSED
 
 --- sparsity 90.0% (density 0.10) ---
   N       cuSPARSE (ms)         naive (ms)            winner
-  1024    95.88ms               1.54ms                naive
-  1536    25.38ms               5.32ms                naive
-  2048    48.70ms               19.33ms               naive
-  2560    66.29ms               48.31ms               naive
-  3072    103.87ms              106.18ms              cusparse
-  3584    156.74ms              199.62ms              cusparse
-  4096    229.23ms              338.46ms              cusparse
-  4608    317.72ms              519.54ms              cusparse
-  5120    OOMms                 757.58ms              naive
-  5632    OOMms                 1138.62ms             naive
-  6144    OOMms                 1597.99ms             naive
+  1024    124.90ms              1.92ms                naive
+  1536    29.41ms               4.62ms                naive
+  2048    41.26ms               17.95ms               naive
+  2560    64.69ms               61.65ms               naive
+  3072    98.10ms               135.55ms              cusparse
+  3584    147.68ms              259.82ms              cusparse
+  4096    216.77ms              420.06ms              cusparse
+  4608    298.93ms              679.66ms              cusparse
+  5120    OOMms                 975.93ms              naive
+  5632    OOMms                 1436.95ms             unknown
+  6144    OOMms                 1744.34ms             naive
 
 --- sparsity 95.0% (density 0.05) ---
   N       cuSPARSE (ms)         naive (ms)            winner
-  1024    17.35ms               1.18ms                naive
-  1536    18.04ms               2.30ms                naive
-  2048    22.00ms               5.98ms                naive
-  2560    27.74ms               12.73ms               naive
-  3072    38.02ms               26.63ms               naive
-  3584    52.40ms               46.70ms               naive
-  4096    69.68ms               78.94ms               cusparse
-  4608    91.38ms               116.44ms              cusparse
-  5120    118.61ms              172.05ms              cusparse
-  5632    153.49ms              249.99ms              cusparse
-  6144    195.00ms              354.39ms              cusparse
+  1024    20.89ms               1.31ms                naive
+  1536    21.78ms               1.99ms                naive
+  2048    24.75ms               5.00ms                naive
+  2560    30.82ms               15.12ms               naive
+  3072    39.16ms               34.66ms               naive
+  3584    51.83ms               63.58ms               cusparse
+  4096    67.72ms               104.59ms              cusparse
+  4608    87.67ms               162.68ms              cusparse
+  5120    113.87ms              240.67ms              cusparse
+  5632    148.69ms              348.37ms              cusparse
+  6144    182.54ms              434.86ms              cusparse
 
 --- sparsity 99.0% (density 0.01) ---
   N       cuSPARSE (ms)         naive (ms)            winner
-  1024    16.36ms               0.93ms                naive
-  1536    16.75ms               1.16ms                naive
-  2048    17.04ms               1.51ms                naive
-  2560    17.20ms               1.94ms                naive
-  3072    17.65ms               2.69ms                naive
-  3584    17.85ms               3.64ms                naive
-  4096    18.36ms               4.96ms                naive
-  4608    19.02ms               6.71ms                naive
-  5120    19.91ms               8.82ms                naive
-  5632    19.87ms               11.60ms               naive
-  6144    21.09ms               15.28ms               naive
+  1024    20.91ms               0.92ms                naive
+  1536    21.49ms               1.27ms                naive
+  2048    20.29ms               1.63ms                naive
+  2560    21.48ms               2.28ms                naive
+  3072    21.27ms               3.03ms                naive
+  3584    21.89ms               4.51ms                naive
+  4096    22.37ms               5.98ms                naive
+  4608    23.21ms               9.27ms                naive
+  5120    22.60ms               12.48ms               naive
+  5632    24.16ms               17.74ms               naive
+  6144    24.71ms               21.22ms               naive
 
 --- sparsity 99.9% (density 0.001) ---
   N       cuSPARSE (ms)         naive (ms)            winner
-  1024    16.25ms               0.92ms                naive
-  1536    16.09ms               1.02ms                naive
-  2048    15.61ms               1.15ms                naive
-  2560    15.88ms               1.33ms                naive
-  3072    16.01ms               1.65ms                naive
-  3584    15.60ms               1.91ms                naive
-  4096    16.46ms               2.30ms                naive
-  4608    16.45ms               2.58ms                naive
-  5120    16.31ms               3.04ms                naive
-  5632    16.16ms               3.44ms                naive
-  6144    16.50ms               4.14ms                naive
+  1024    19.39ms               0.96ms                naive
+  1536    19.53ms               1.07ms                naive
+  2048    19.08ms               1.19ms                naive
+  2560    20.44ms               1.33ms                naive
+  3072    18.79ms               1.44ms                naive
+  3584    20.00ms               1.68ms                naive
+  4096    19.88ms               1.89ms                naive
+  4608    19.10ms               2.17ms                naive
+  5120    19.86ms               2.47ms                naive
+  5632    20.73ms               3.26ms                naive
+  6144    19.58ms               3.65ms                naive
 
 Crossover CSV → results/crossover_results.csv
 
@@ -530,12 +530,14 @@ Saved /home1/krishmod/gpu/data/real/vit/wanda/sparsity_90/vit__encoder__layer__1
 Saved /home1/krishmod/gpu/data/real/vit/wanda/sparsity_90/classifier.npz
 Saved sparse matrices to: /home1/krishmod/gpu/data/real/vit/wanda/sparsity_90
 
-=== TinyLlama (wikitext2, wanda) ===
+=== TinyLlama (wikitext2, wanda) + perplexity eval ===
 Loading model: tinyllama
 Loading dataset: wikitext2
+Baseline perplexity (unpruned, 32 batches): 17.27
 ================================================================================
 Running wanda pruning at sparsity=0.5
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.5: 26.12 (Δ +51.2%)
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_50/model__layers__0__self_attn__q_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_50/model__layers__0__self_attn__k_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_50/model__layers__0__self_attn__v_proj.npz
@@ -695,6 +697,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity
 ================================================================================
 Running wanda pruning at sparsity=0.6
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.6: 52.19 (Δ +202.2%)
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_60/model__layers__0__self_attn__q_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_60/model__layers__0__self_attn__k_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_60/model__layers__0__self_attn__v_proj.npz
@@ -854,6 +857,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity
 ================================================================================
 Running wanda pruning at sparsity=0.7
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.7: 253.00 (Δ +1364.9%)
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_70/model__layers__0__self_attn__q_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_70/model__layers__0__self_attn__k_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_70/model__layers__0__self_attn__v_proj.npz
@@ -1013,6 +1017,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity
 ================================================================================
 Running wanda pruning at sparsity=0.8
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.8: 1283.88 (Δ +7333.8%)
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_80/model__layers__0__self_attn__q_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_80/model__layers__0__self_attn__k_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_80/model__layers__0__self_attn__v_proj.npz
@@ -1172,6 +1177,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity
 ================================================================================
 Running wanda pruning at sparsity=0.9
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.9: 2205.36 (Δ +12669.2%)
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90/model__layers__0__self_attn__q_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90/model__layers__0__self_attn__k_proj.npz
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90/model__layers__0__self_attn__v_proj.npz
@@ -1329,12 +1335,14 @@ Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90/model__layers__2
 Saved /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90/lm_head.npz
 Saved sparse matrices to: /home1/krishmod/gpu/data/real/tinyllama/wanda/sparsity_90
 
-=== GPT-2 (wikitext2, wanda) ===
+=== GPT-2 (wikitext2, wanda) + perplexity eval ===
 Loading model: gpt2
 Loading dataset: wikitext2
+Baseline perplexity (unpruned, 32 batches): 63.95
 ================================================================================
 Running wanda pruning at sparsity=0.5
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.5: 738.71 (Δ +1055.2%)
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_50/transformer__h__0__attn__c_attn.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_50/transformer__h__0__attn__c_proj.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_50/transformer__h__0__mlp__c_fc.npz
@@ -1388,6 +1396,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_50
 ================================================================================
 Running wanda pruning at sparsity=0.6
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.6: 4493.04 (Δ +6926.1%)
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_60/transformer__h__0__attn__c_attn.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_60/transformer__h__0__attn__c_proj.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_60/transformer__h__0__mlp__c_fc.npz
@@ -1441,6 +1450,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_60
 ================================================================================
 Running wanda pruning at sparsity=0.7
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.7: 6222.37 (Δ +9630.4%)
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_70/transformer__h__0__attn__c_attn.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_70/transformer__h__0__attn__c_proj.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_70/transformer__h__0__mlp__c_fc.npz
@@ -1494,6 +1504,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_70
 ================================================================================
 Running wanda pruning at sparsity=0.8
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.8: 6805.10 (Δ +10541.6%)
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_80/transformer__h__0__attn__c_attn.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_80/transformer__h__0__attn__c_proj.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_80/transformer__h__0__mlp__c_fc.npz
@@ -1547,6 +1558,7 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_80
 ================================================================================
 Running wanda pruning at sparsity=0.9
 Applying Wanda pruning
+  Pruned perplexity at sparsity=0.9: 4926.59 (Δ +7604.0%)
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_90/transformer__h__0__attn__c_attn.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_90/transformer__h__0__attn__c_proj.npz
 Saved /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_90/transformer__h__0__mlp__c_fc.npz
@@ -1604,60 +1616,60 @@ Saved sparse matrices to: /home1/krishmod/gpu/data/real/gpt2/wanda/sparsity_90
 === Preparing layer-pair references ===
 Preparing 54 layer pairs × 2 kernels = 108 GPU invocations
 
-  vit_qk_l0_s50                 A=(768, 768) nnz=294912  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  vit_mlp_l0_s50                A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  vit_qk_l0_s70                 A=(768, 768) nnz=176948  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  vit_mlp_l0_s70                A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  vit_qk_l0_s90                 A=(768, 768) nnz=58983  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  vit_mlp_l0_s90                A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
-  vit_qk_l5_s50                 A=(768, 768) nnz=294912  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  vit_mlp_l5_s50                A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  vit_qk_l5_s70                 A=(768, 768) nnz=176948  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  vit_mlp_l5_s70                A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  vit_qk_l5_s90                 A=(768, 768) nnz=58982  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  vit_mlp_l5_s90                A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
-  vit_qk_l11_s50                A=(768, 768) nnz=294912  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  vit_mlp_l11_s50               A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  vit_qk_l11_s70                A=(768, 768) nnz=176948  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  vit_mlp_l11_s70               A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  vit_qk_l11_s90                A=(768, 768) nnz=58983  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  vit_mlp_l11_s90               A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
-  tllm_qo_l0_s50                A=(2048, 2048) nnz=2097151  B=(2048, 2048) nnz=2097152  sp_A=0.50 sp_B=0.50
-  tllm_dg_l0_s50                A=(2048, 5632) nnz=5767165  B=(5632, 2048) nnz=5767168  sp_A=0.50 sp_B=0.50
-  tllm_qo_l0_s70                A=(2048, 2048) nnz=1258290  B=(2048, 2048) nnz=1258292  sp_A=0.70 sp_B=0.70
-  tllm_dg_l0_s70                A=(2048, 5632) nnz=3460301  B=(5632, 2048) nnz=3460286  sp_A=0.70 sp_B=0.70
-  tllm_qo_l0_s90                A=(2048, 2048) nnz=419430  B=(2048, 2048) nnz=419429  sp_A=0.90 sp_B=0.90
-  tllm_dg_l0_s90                A=(2048, 5632) nnz=1153429  B=(5632, 2048) nnz=1153432  sp_A=0.90 sp_B=0.90
-  tllm_qo_l10_s50               A=(2048, 2048) nnz=2097148  B=(2048, 2048) nnz=2097150  sp_A=0.50 sp_B=0.50
-  tllm_dg_l10_s50               A=(2048, 5632) nnz=5767165  B=(5632, 2048) nnz=5767164  sp_A=0.50 sp_B=0.50
-  tllm_qo_l10_s70               A=(2048, 2048) nnz=1258290  B=(2048, 2048) nnz=1258291  sp_A=0.70 sp_B=0.70
-  tllm_dg_l10_s70               A=(2048, 5632) nnz=3460301  B=(5632, 2048) nnz=3460289  sp_A=0.70 sp_B=0.70
-  tllm_qo_l10_s90               A=(2048, 2048) nnz=419426  B=(2048, 2048) nnz=419428  sp_A=0.90 sp_B=0.90
-  tllm_dg_l10_s90               A=(2048, 5632) nnz=1153430  B=(5632, 2048) nnz=1153431  sp_A=0.90 sp_B=0.90
-  tllm_qo_l21_s50               A=(2048, 2048) nnz=2097150  B=(2048, 2048) nnz=2097152  sp_A=0.50 sp_B=0.50
-  tllm_dg_l21_s50               A=(2048, 5632) nnz=5767168  B=(5632, 2048) nnz=5767151  sp_A=0.50 sp_B=0.50
-  tllm_qo_l21_s70               A=(2048, 2048) nnz=1258292  B=(2048, 2048) nnz=1258289  sp_A=0.70 sp_B=0.70
-  tllm_dg_l21_s70               A=(2048, 5632) nnz=3460297  B=(5632, 2048) nnz=3460283  sp_A=0.70 sp_B=0.70
-  tllm_qo_l21_s90               A=(2048, 2048) nnz=419430  B=(2048, 2048) nnz=419420  sp_A=0.90 sp_B=0.90
-  tllm_dg_l21_s90               A=(2048, 5632) nnz=1153433  B=(5632, 2048) nnz=1153425  sp_A=0.90 sp_B=0.90
-  gpt2_attn_l0_s50              A=(2304, 768) nnz=884736  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  gpt2_mlp_l0_s50               A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  gpt2_attn_l0_s70              A=(2304, 768) nnz=530842  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  gpt2_mlp_l0_s70               A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  gpt2_attn_l0_s90              A=(2304, 768) nnz=176948  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  gpt2_mlp_l0_s90               A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
-  gpt2_attn_l5_s50              A=(2304, 768) nnz=884736  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  gpt2_mlp_l5_s50               A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  gpt2_attn_l5_s70              A=(2304, 768) nnz=530842  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  gpt2_mlp_l5_s70               A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  gpt2_attn_l5_s90              A=(2304, 768) nnz=176948  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  gpt2_mlp_l5_s90               A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
-  gpt2_attn_l11_s50             A=(2304, 768) nnz=884736  B=(768, 768) nnz=294912  sp_A=0.50 sp_B=0.50
-  gpt2_mlp_l11_s50              A=(768, 3072) nnz=1179648  B=(3072, 768) nnz=1179648  sp_A=0.50 sp_B=0.50
-  gpt2_attn_l11_s70             A=(2304, 768) nnz=530842  B=(768, 768) nnz=176948  sp_A=0.70 sp_B=0.70
-  gpt2_mlp_l11_s70              A=(768, 3072) nnz=707789  B=(3072, 768) nnz=707789  sp_A=0.70 sp_B=0.70
-  gpt2_attn_l11_s90             A=(2304, 768) nnz=176948  B=(768, 768) nnz=58983  sp_A=0.90 sp_B=0.90
-  gpt2_mlp_l11_s90              A=(768, 3072) nnz=235930  B=(3072, 768) nnz=235930  sp_A=0.90 sp_B=0.90
+  vit_qk_l0_s50                 A=query((768, 768)) nnz=294912  ×  B=key((768, 768)) nnz=294912  sp=0.50/0.50
+  vit_mlp_l0_s50                A=intermediate((3072, 768)) nnz=1179648  ×  B=output((768, 3072)) nnz=1179648  sp=0.50/0.50
+  vit_qk_l0_s70                 A=query((768, 768)) nnz=176948  ×  B=key((768, 768)) nnz=176948  sp=0.70/0.70
+  vit_mlp_l0_s70                A=intermediate((3072, 768)) nnz=707789  ×  B=output((768, 3072)) nnz=707789  sp=0.70/0.70
+  vit_qk_l0_s90                 A=query((768, 768)) nnz=58983  ×  B=key((768, 768)) nnz=58983  sp=0.90/0.90
+  vit_mlp_l0_s90                A=intermediate((3072, 768)) nnz=235930  ×  B=output((768, 3072)) nnz=235930  sp=0.90/0.90
+  vit_qk_l5_s50                 A=query((768, 768)) nnz=294912  ×  B=key((768, 768)) nnz=294912  sp=0.50/0.50
+  vit_mlp_l5_s50                A=intermediate((3072, 768)) nnz=1179648  ×  B=output((768, 3072)) nnz=1179648  sp=0.50/0.50
+  vit_qk_l5_s70                 A=query((768, 768)) nnz=176948  ×  B=key((768, 768)) nnz=176948  sp=0.70/0.70
+  vit_mlp_l5_s70                A=intermediate((3072, 768)) nnz=707789  ×  B=output((768, 3072)) nnz=707789  sp=0.70/0.70
+  vit_qk_l5_s90                 A=query((768, 768)) nnz=58983  ×  B=key((768, 768)) nnz=58983  sp=0.90/0.90
+  vit_mlp_l5_s90                A=intermediate((3072, 768)) nnz=235930  ×  B=output((768, 3072)) nnz=235930  sp=0.90/0.90
+  vit_qk_l11_s50                A=query((768, 768)) nnz=294912  ×  B=key((768, 768)) nnz=294912  sp=0.50/0.50
+  vit_mlp_l11_s50               A=intermediate((3072, 768)) nnz=1179648  ×  B=output((768, 3072)) nnz=1179648  sp=0.50/0.50
+  vit_qk_l11_s70                A=query((768, 768)) nnz=176948  ×  B=key((768, 768)) nnz=176948  sp=0.70/0.70
+  vit_mlp_l11_s70               A=intermediate((3072, 768)) nnz=707789  ×  B=output((768, 3072)) nnz=707789  sp=0.70/0.70
+  vit_qk_l11_s90                A=query((768, 768)) nnz=58983  ×  B=key((768, 768)) nnz=58983  sp=0.90/0.90
+  vit_mlp_l11_s90               A=intermediate((3072, 768)) nnz=235930  ×  B=output((768, 3072)) nnz=235930  sp=0.90/0.90
+  tllm_qo_l0_s50                A=q_proj((2048, 2048)) nnz=2097150  ×  B=o_proj((2048, 2048)) nnz=2097152  sp=0.50/0.50
+  tllm_dg_l0_s50                A=down_proj((2048, 5632)) nnz=5767168  ×  B=gate_proj((5632, 2048)) nnz=5767154  sp=0.50/0.50
+  tllm_qo_l0_s70                A=q_proj((2048, 2048)) nnz=1258291  ×  B=o_proj((2048, 2048)) nnz=1258291  sp=0.70/0.70
+  tllm_dg_l0_s70                A=down_proj((2048, 5632)) nnz=3460297  ×  B=gate_proj((5632, 2048)) nnz=3460290  sp=0.70/0.70
+  tllm_qo_l0_s90                A=q_proj((2048, 2048)) nnz=419431  ×  B=o_proj((2048, 2048)) nnz=419430  sp=0.90/0.90
+  tllm_dg_l0_s90                A=down_proj((2048, 5632)) nnz=1153433  ×  B=gate_proj((5632, 2048)) nnz=1153433  sp=0.90/0.90
+  tllm_qo_l10_s50               A=q_proj((2048, 2048)) nnz=2097145  ×  B=o_proj((2048, 2048)) nnz=2097149  sp=0.50/0.50
+  tllm_dg_l10_s50               A=down_proj((2048, 5632)) nnz=5767166  ×  B=gate_proj((5632, 2048)) nnz=5767162  sp=0.50/0.50
+  tllm_qo_l10_s70               A=q_proj((2048, 2048)) nnz=1258291  ×  B=o_proj((2048, 2048)) nnz=1258289  sp=0.70/0.70
+  tllm_dg_l10_s70               A=down_proj((2048, 5632)) nnz=3460298  ×  B=gate_proj((5632, 2048)) nnz=3460288  sp=0.70/0.70
+  tllm_qo_l10_s90               A=q_proj((2048, 2048)) nnz=419430  ×  B=o_proj((2048, 2048)) nnz=419429  sp=0.90/0.90
+  tllm_dg_l10_s90               A=down_proj((2048, 5632)) nnz=1153434  ×  B=gate_proj((5632, 2048)) nnz=1153431  sp=0.90/0.90
+  tllm_qo_l21_s50               A=q_proj((2048, 2048)) nnz=2097151  ×  B=o_proj((2048, 2048)) nnz=2097152  sp=0.50/0.50
+  tllm_dg_l21_s50               A=down_proj((2048, 5632)) nnz=5767156  ×  B=gate_proj((5632, 2048)) nnz=5767160  sp=0.50/0.50
+  tllm_qo_l21_s70               A=q_proj((2048, 2048)) nnz=1258289  ×  B=o_proj((2048, 2048)) nnz=1258288  sp=0.70/0.70
+  tllm_dg_l21_s70               A=down_proj((2048, 5632)) nnz=3460301  ×  B=gate_proj((5632, 2048)) nnz=3460295  sp=0.70/0.70
+  tllm_qo_l21_s90               A=q_proj((2048, 2048)) nnz=419431  ×  B=o_proj((2048, 2048)) nnz=419424  sp=0.90/0.90
+  tllm_dg_l21_s90               A=down_proj((2048, 5632)) nnz=1153434  ×  B=gate_proj((5632, 2048)) nnz=1153434  sp=0.90/0.90
+  gpt2_attn_l0_s50              A=c_attn((2304, 768)) nnz=884736  ×  B=c_proj((768, 768)) nnz=294912  sp=0.50/0.50
+  gpt2_mlp_l0_s50               A=c_fc((3072, 768)) nnz=1179648  ×  B=c_proj((768, 3072)) nnz=1179648  sp=0.50/0.50
+  gpt2_attn_l0_s70              A=c_attn((2304, 768)) nnz=530842  ×  B=c_proj((768, 768)) nnz=176948  sp=0.70/0.70
+  gpt2_mlp_l0_s70               A=c_fc((3072, 768)) nnz=707789  ×  B=c_proj((768, 3072)) nnz=707789  sp=0.70/0.70
+  gpt2_attn_l0_s90              A=c_attn((2304, 768)) nnz=176948  ×  B=c_proj((768, 768)) nnz=58983  sp=0.90/0.90
+  gpt2_mlp_l0_s90               A=c_fc((3072, 768)) nnz=235930  ×  B=c_proj((768, 3072)) nnz=235930  sp=0.90/0.90
+  gpt2_attn_l5_s50              A=c_attn((2304, 768)) nnz=884736  ×  B=c_proj((768, 768)) nnz=294912  sp=0.50/0.50
+  gpt2_mlp_l5_s50               A=c_fc((3072, 768)) nnz=1179648  ×  B=c_proj((768, 3072)) nnz=1179648  sp=0.50/0.50
+  gpt2_attn_l5_s70              A=c_attn((2304, 768)) nnz=530842  ×  B=c_proj((768, 768)) nnz=176948  sp=0.70/0.70
+  gpt2_mlp_l5_s70               A=c_fc((3072, 768)) nnz=707789  ×  B=c_proj((768, 3072)) nnz=707789  sp=0.70/0.70
+  gpt2_attn_l5_s90              A=c_attn((2304, 768)) nnz=176948  ×  B=c_proj((768, 768)) nnz=58983  sp=0.90/0.90
+  gpt2_mlp_l5_s90               A=c_fc((3072, 768)) nnz=235930  ×  B=c_proj((768, 3072)) nnz=235930  sp=0.90/0.90
+  gpt2_attn_l11_s50             A=c_attn((2304, 768)) nnz=884736  ×  B=c_proj((768, 768)) nnz=294912  sp=0.50/0.50
+  gpt2_mlp_l11_s50              A=c_fc((3072, 768)) nnz=1179648  ×  B=c_proj((768, 3072)) nnz=1179648  sp=0.50/0.50
+  gpt2_attn_l11_s70             A=c_attn((2304, 768)) nnz=530842  ×  B=c_proj((768, 768)) nnz=176948  sp=0.70/0.70
+  gpt2_mlp_l11_s70              A=c_fc((3072, 768)) nnz=707789  ×  B=c_proj((768, 3072)) nnz=707789  sp=0.70/0.70
+  gpt2_attn_l11_s90             A=c_attn((2304, 768)) nnz=176948  ×  B=c_proj((768, 768)) nnz=58983  sp=0.90/0.90
+  gpt2_mlp_l11_s90              A=c_fc((3072, 768)) nnz=235930  ×  B=c_proj((768, 3072)) nnz=235930  sp=0.90/0.90
 
 References written to: data/refs/real/
 Run script written to:  results/run_real_tests.sh
@@ -1667,1094 +1679,1088 @@ Next step (on CARC): bash results/run_real_tests.sh
 
 === Running real data GPU tests (108 invocations) ===
 >>> [WARMUP] Initializing CUDA driver...
-GPU: NVIDIA A40  (sm_86)
-Memory: 45488 MiB
+GPU: Tesla V100-PCIE-32GB  (sm_70)
+Memory: 32494 MiB
 cuSPARSE: OK  (version 12510)
 Environment check PASSED
 >>> [WARMUP] Done.
 
 
 ========================================
-[1/108] vit_qk_l0_s50 [cusparse]
+[1/108] vit_qk_l0_s50 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (41 ms)  C=768x768 nnz=589824  kernel=41.07ms  5.51 GFLOPS
-  [4/4] Saving output...          (54 ms)  -> results/vit_qk_l0_s50_cusparse_out.npz
-  TOTAL: 259 ms
+  [1/4] Loading NPZ...            (11 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (43 ms)  C=768x768 nnz=589824  kernel=42.96ms  5.27 GFLOPS
+  [4/4] Saving output...          (57 ms)  -> results/vit_qk_l0_s50_cusparse_out.npz
+  TOTAL: 261 ms
 
 ========================================
-[2/108] vit_qk_l0_s50 [naive]
+[2/108] vit_qk_l0_s50 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (6 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (7 ms)  C=768x768 nnz=589824  kernel=7.41ms  30.58 GFLOPS
-  [4/4] Saving output...          (53 ms)  -> results/vit_qk_l0_s50_naive_out.npz
-  TOTAL: 235 ms
+  [1/4] Loading NPZ...            (11 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
+  [2/4] Uploading to GPU...       (125 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (9 ms)  C=768x768 nnz=589824  kernel=9.01ms  25.15 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l0_s50_naive_out.npz
+  TOTAL: 204 ms
 
 ========================================
-[3/108] vit_mlp_l0_s50 [cusparse]
+[3/108] vit_mlp_l0_s50 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (22 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (113 ms)  C=768x768 nnz=588288  kernel=113.02ms  8.02 GFLOPS
-  [4/4] Saving output...          (53 ms)  -> results/vit_mlp_l0_s50_cusparse_out.npz
-  TOTAL: 357 ms
+  [1/4] Loading NPZ...            (29 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (133 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [3/108] vit_mlp_l0_s50 [cusparse] failed — continuing
 
 ========================================
-[4/108] vit_mlp_l0_s50 [naive]
+[4/108] vit_mlp_l0_s50 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (18 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (27 ms)  C=768x768 nnz=588288  kernel=26.79ms  33.82 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/vit_mlp_l0_s50_naive_out.npz
-  TOTAL: 267 ms
+  [1/4] Loading NPZ...            (28 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (140 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1127 ms)  C=3072x3072 nnz=9374415  kernel=1127.04ms  3.22 GFLOPS
+  [4/4] Saving output...          (1002 ms)  -> results/vit_mlp_l0_s50_naive_out.npz
+  TOTAL: 2296 ms
 
 ========================================
-[5/108] vit_qk_l0_s70 [cusparse]
+[5/108] vit_qk_l0_s70 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (24 ms)  C=768x768 nnz=589769  kernel=24.41ms  3.34 GFLOPS
-  [4/4] Saving output...          (53 ms)  -> results/vit_qk_l0_s70_cusparse_out.npz
-  TOTAL: 239 ms
+  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (28 ms)  C=768x768 nnz=589775  kernel=27.81ms  2.93 GFLOPS
+  [4/4] Saving output...          (57 ms)  -> results/vit_qk_l0_s70_cusparse_out.npz
+  TOTAL: 229 ms
 
 ========================================
-[6/108] vit_qk_l0_s70 [naive]
+[6/108] vit_qk_l0_s70 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (4 ms)  C=768x768 nnz=589769  kernel=3.85ms  21.18 GFLOPS
-  [4/4] Saving output...          (53 ms)  -> results/vit_qk_l0_s70_naive_out.npz
-  TOTAL: 233 ms
+  [1/4] Loading NPZ...            (6 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
+  [2/4] Uploading to GPU...       (126 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (5 ms)  C=768x768 nnz=589775  kernel=4.53ms  18.00 GFLOPS
+  [4/4] Saving output...          (60 ms)  -> results/vit_qk_l0_s70_naive_out.npz
+  TOTAL: 196 ms
 
 ========================================
-[7/108] vit_mlp_l0_s70 [cusparse]
+[7/108] vit_mlp_l0_s70 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (14 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (49 ms)  C=768x768 nnz=587651  kernel=48.73ms  6.69 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l0_s70_cusparse_out.npz
-  TOTAL: 284 ms
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (136 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (213 ms)  C=3072x3072 nnz=9237542  kernel=213.16ms  6.12 GFLOPS
+  [4/4] Saving output...          (976 ms)  -> results/vit_mlp_l0_s70_cusparse_out.npz
+  TOTAL: 1346 ms
 
 ========================================
-[8/108] vit_mlp_l0_s70 [naive]
+[8/108] vit_mlp_l0_s70 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (13 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (172 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (11 ms)  C=768x768 nnz=587651  kernel=11.03ms  29.56 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l0_s70_naive_out.npz
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (397 ms)  C=3072x3072 nnz=9237542  kernel=396.55ms  3.29 GFLOPS
+  [4/4] Saving output...          (968 ms)  -> results/vit_mlp_l0_s70_naive_out.npz
+  TOTAL: 1525 ms
+
+========================================
+[9/108] vit_qk_l0_s90 [cusparse]  A=query x B=key
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (21 ms)  C=768x768 nnz=479844  kernel=20.53ms  0.44 GFLOPS
+  [4/4] Saving output...          (48 ms)  -> results/vit_qk_l0_s90_cusparse_out.npz
+  TOTAL: 209 ms
+
+========================================
+[10/108] vit_qk_l0_s90 [naive]  A=query x B=key
+========================================
+  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983  scratch=2MiB
+  [2/4] Uploading to GPU...       (123 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=768x768 nnz=479844  kernel=1.74ms  5.21 GFLOPS
+  [4/4] Saving output...          (49 ms)  -> results/vit_qk_l0_s90_naive_out.npz
+  TOTAL: 176 ms
+
+========================================
+[11/108] vit_mlp_l0_s90 [cusparse]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (36 ms)  C=3072x3072 nnz=7492793  kernel=36.41ms  3.98 GFLOPS
+  [4/4] Saving output...          (771 ms)  -> results/vit_mlp_l0_s90_cusparse_out.npz
+  TOTAL: 940 ms
+
+========================================
+[12/108] vit_mlp_l0_s90 [naive]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (9 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (38 ms)  C=3072x3072 nnz=7492793  kernel=37.53ms  3.86 GFLOPS
+  [4/4] Saving output...          (762 ms)  -> results/vit_mlp_l0_s90_naive_out.npz
+  TOTAL: 947 ms
+
+========================================
+[13/108] vit_qk_l5_s50 [cusparse]  A=query x B=key
+========================================
+  [1/4] Loading NPZ...            (10 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (42 ms)  C=768x768 nnz=589824  kernel=42.34ms  5.35 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l5_s50_cusparse_out.npz
+  TOTAL: 250 ms
+
+========================================
+[14/108] vit_qk_l5_s50 [naive]  A=query x B=key
+========================================
+  [1/4] Loading NPZ...            (11 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (8 ms)  C=768x768 nnz=589824  kernel=7.66ms  29.56 GFLOPS
+  [4/4] Saving output...          (58 ms)  -> results/vit_qk_l5_s50_naive_out.npz
+  TOTAL: 214 ms
+
+========================================
+[15/108] vit_mlp_l5_s50 [cusparse]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (28 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (136 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [15/108] vit_mlp_l5_s50 [cusparse] failed — continuing
+
+========================================
+[16/108] vit_mlp_l5_s50 [naive]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (30 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (629 ms)  C=3072x3072 nnz=9437184  kernel=629.03ms  5.76 GFLOPS
+  [4/4] Saving output...          (1453 ms)  -> results/vit_mlp_l5_s50_naive_out.npz
+  TOTAL: 2249 ms
+
+========================================
+[17/108] vit_qk_l5_s70 [cusparse]  A=query x B=key
+========================================
+  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (29 ms)  C=768x768 nnz=589824  kernel=29.25ms  2.79 GFLOPS
+  [4/4] Saving output...          (60 ms)  -> results/vit_qk_l5_s70_cusparse_out.npz
   TOTAL: 248 ms
 
 ========================================
-[9/108] vit_qk_l0_s90 [cusparse]
+[18/108] vit_qk_l5_s70 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (18 ms)  C=768x768 nnz=488579  kernel=18.03ms  0.50 GFLOPS
-  [4/4] Saving output...          (44 ms)  -> results/vit_qk_l0_s90_cusparse_out.npz
-  TOTAL: 231 ms
+  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (4 ms)  C=768x768 nnz=589824  kernel=3.61ms  22.56 GFLOPS
+  [4/4] Saving output...          (58 ms)  -> results/vit_qk_l5_s70_naive_out.npz
+  TOTAL: 207 ms
 
 ========================================
-[10/108] vit_qk_l0_s90 [naive]
+[19/108] vit_mlp_l5_s70 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (1 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983  scratch=2MiB
-  [2/4] Uploading to GPU...       (161 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=768x768 nnz=488579  kernel=1.48ms  6.12 GFLOPS
-  [4/4] Saving output...          (43 ms)  -> results/vit_qk_l0_s90_naive_out.npz
-  TOTAL: 208 ms
+  [1/4] Loading NPZ...            (22 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (136 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (212 ms)  C=3072x3072 nnz=9390291  kernel=212.43ms  6.14 GFLOPS
+  [4/4] Saving output...          (1059 ms)  -> results/vit_mlp_l5_s70_cusparse_out.npz
+  TOTAL: 1429 ms
 
 ========================================
-[11/108] vit_mlp_l0_s90 [cusparse]
+[20/108] vit_mlp_l5_s70 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (6 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (20 ms)  C=768x768 nnz=578917  kernel=20.06ms  1.81 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l0_s90_cusparse_out.npz
-  TOTAL: 234 ms
+  [1/4] Loading NPZ...            (22 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (257 ms)  C=3072x3072 nnz=9390291  kernel=256.53ms  5.09 GFLOPS
+  [4/4] Saving output...          (1035 ms)  -> results/vit_mlp_l5_s70_naive_out.npz
+  TOTAL: 1453 ms
 
 ========================================
-[12/108] vit_mlp_l0_s90 [naive]
+[21/108] vit_qk_l5_s90 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (5 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=768x768 nnz=578917  kernel=2.36ms  15.37 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l0_s90_naive_out.npz
-  TOTAL: 217 ms
+  [1/4] Loading NPZ...            (3 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (146 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (21 ms)  C=768x768 nnz=580112  kernel=20.96ms  0.43 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l5_s90_cusparse_out.npz
+  TOTAL: 229 ms
 
 ========================================
-[13/108] vit_qk_l5_s50 [cusparse]
+[22/108] vit_qk_l5_s90 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (42 ms)  C=768x768 nnz=589824  kernel=41.63ms  5.44 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l5_s50_cusparse_out.npz
-  TOTAL: 258 ms
+  [1/4] Loading NPZ...            (3 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983  scratch=2MiB
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=768x768 nnz=580112  kernel=1.42ms  6.38 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l5_s90_naive_out.npz
+  TOTAL: 188 ms
 
 ========================================
-[14/108] vit_qk_l5_s50 [naive]
+[23/108] vit_mlp_l5_s90 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (6 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (6 ms)  C=768x768 nnz=589824  kernel=6.17ms  36.72 GFLOPS
-  [4/4] Saving output...          (53 ms)  -> results/vit_qk_l5_s50_naive_out.npz
-  TOTAL: 223 ms
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (36 ms)  C=3072x3072 nnz=6689866  kernel=36.26ms  4.00 GFLOPS
+  [4/4] Saving output...          (738 ms)  -> results/vit_mlp_l5_s90_cusparse_out.npz
+  TOTAL: 906 ms
 
 ========================================
-[15/108] vit_mlp_l5_s50 [cusparse]
+[24/108] vit_mlp_l5_s90 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (20 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (114 ms)  C=768x768 nnz=589824  kernel=113.81ms  7.96 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l5_s50_cusparse_out.npz
-  TOTAL: 342 ms
+  [1/4] Loading NPZ...            (9 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (28 ms)  C=3072x3072 nnz=6689866  kernel=27.60ms  5.25 GFLOPS
+  [4/4] Saving output...          (712 ms)  -> results/vit_mlp_l5_s90_naive_out.npz
+  TOTAL: 886 ms
 
 ========================================
-[16/108] vit_mlp_l5_s50 [naive]
+[25/108] vit_qk_l11_s50 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (17 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (171 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (26 ms)  C=768x768 nnz=589824  kernel=25.95ms  34.92 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l5_s50_naive_out.npz
-  TOTAL: 265 ms
+  [1/4] Loading NPZ...            (11 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (43 ms)  C=768x768 nnz=589824  kernel=43.25ms  5.24 GFLOPS
+  [4/4] Saving output...          (57 ms)  -> results/vit_qk_l11_s50_cusparse_out.npz
+  TOTAL: 249 ms
 
 ========================================
-[17/108] vit_qk_l5_s70 [cusparse]
+[26/108] vit_qk_l11_s50 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (26 ms)  C=768x768 nnz=589824  kernel=25.50ms  3.20 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l5_s70_cusparse_out.npz
-  TOTAL: 251 ms
+  [1/4] Loading NPZ...            (11 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (7 ms)  C=768x768 nnz=589824  kernel=7.05ms  32.11 GFLOPS
+  [4/4] Saving output...          (58 ms)  -> results/vit_qk_l11_s50_naive_out.npz
+  TOTAL: 226 ms
 
 ========================================
-[18/108] vit_qk_l5_s70 [naive]
+[27/108] vit_mlp_l11_s50 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589824  kernel=2.95ms  27.61 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l5_s70_naive_out.npz
-  TOTAL: 228 ms
+  [1/4] Loading NPZ...            (29 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [27/108] vit_mlp_l11_s50 [cusparse] failed — continuing
 
 ========================================
-[19/108] vit_mlp_l5_s70 [cusparse]
+[28/108] vit_mlp_l11_s50 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (14 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (50 ms)  C=768x768 nnz=589824  kernel=49.76ms  6.55 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l5_s70_cusparse_out.npz
-  TOTAL: 283 ms
+  [1/4] Loading NPZ...            (29 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (119 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (488 ms)  C=3072x3072 nnz=8315613  kernel=488.33ms  7.42 GFLOPS
+  [4/4] Saving output...          (957 ms)  -> results/vit_mlp_l11_s50_naive_out.npz
+  TOTAL: 1593 ms
 
 ========================================
-[20/108] vit_mlp_l5_s70 [naive]
+[29/108] vit_qk_l11_s70 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (13 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (11 ms)  C=768x768 nnz=589824  kernel=10.86ms  30.03 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l5_s70_naive_out.npz
-  TOTAL: 246 ms
+  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (28 ms)  C=768x768 nnz=589641  kernel=28.23ms  2.89 GFLOPS
+  [4/4] Saving output...          (57 ms)  -> results/vit_qk_l11_s70_cusparse_out.npz
+  TOTAL: 229 ms
 
 ========================================
-[21/108] vit_qk_l5_s90 [cusparse]
+[30/108] vit_qk_l11_s70 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=768x768 nnz=58982  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (172 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (18 ms)  C=768x768 nnz=579947  kernel=17.77ms  0.51 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_qk_l5_s90_cusparse_out.npz
-  TOTAL: 243 ms
+  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589641  kernel=3.36ms  24.25 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l11_s70_naive_out.npz
+  TOTAL: 206 ms
 
 ========================================
-[22/108] vit_qk_l5_s90 [naive]
+[31/108] vit_mlp_l11_s70 [cusparse]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (1 ms)  A=768x768 nnz=58982  B=768x768 nnz=58983  scratch=2MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (1 ms)  C=768x768 nnz=579947  kernel=1.20ms  7.54 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l5_s90_naive_out.npz
-  TOTAL: 223 ms
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (135 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (208 ms)  C=3072x3072 nnz=6648020  kernel=208.20ms  6.27 GFLOPS
+  [4/4] Saving output...          (749 ms)  -> results/vit_mlp_l11_s70_cusparse_out.npz
+  TOTAL: 1113 ms
 
 ========================================
-[23/108] vit_mlp_l5_s90 [cusparse]
+[32/108] vit_mlp_l11_s70 [naive]  A=intermediate x B=output
 ========================================
-  [1/4] Loading NPZ...            (5 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (20 ms)  C=768x768 nnz=589787  kernel=19.99ms  1.81 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l5_s90_cusparse_out.npz
-  TOTAL: 234 ms
+  [1/4] Loading NPZ...            (20 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (134 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (168 ms)  C=3072x3072 nnz=6648020  kernel=167.65ms  7.78 GFLOPS
+  [4/4] Saving output...          (738 ms)  -> results/vit_mlp_l11_s70_naive_out.npz
+  TOTAL: 1059 ms
 
 ========================================
-[24/108] vit_mlp_l5_s90 [naive]
+[33/108] vit_qk_l11_s90 [cusparse]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (5 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=768x768 nnz=589787  kernel=2.44ms  14.83 GFLOPS
-  [4/4] Saving output...          (57 ms)  -> results/vit_mlp_l5_s90_naive_out.npz
-  TOTAL: 233 ms
-
-========================================
-[25/108] vit_qk_l11_s50 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (7 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (41 ms)  C=768x768 nnz=589824  kernel=41.24ms  5.49 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l11_s50_cusparse_out.npz
-  TOTAL: 270 ms
-
-========================================
-[26/108] vit_qk_l11_s50 [naive]
-========================================
-  [1/4] Loading NPZ...            (6 ms)  A=768x768 nnz=294912  B=768x768 nnz=294912  scratch=2MiB
-  [2/4] Uploading to GPU...       (158 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (6 ms)  C=768x768 nnz=589824  kernel=5.53ms  40.94 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l11_s50_naive_out.npz
-  TOTAL: 222 ms
-
-========================================
-[27/108] vit_mlp_l11_s50 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (21 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (111 ms)  C=768x768 nnz=589824  kernel=111.02ms  8.16 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l11_s50_cusparse_out.npz
-  TOTAL: 340 ms
-
-========================================
-[28/108] vit_mlp_l11_s50 [naive]
-========================================
-  [1/4] Loading NPZ...            (17 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (29 ms)  C=768x768 nnz=589824  kernel=28.73ms  31.53 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l11_s50_naive_out.npz
-  TOTAL: 270 ms
-
-========================================
-[29/108] vit_qk_l11_s70 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (175 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (26 ms)  C=768x768 nnz=589641  kernel=25.51ms  3.20 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l11_s70_cusparse_out.npz
-  TOTAL: 256 ms
-
-========================================
-[30/108] vit_qk_l11_s70 [naive]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x768 nnz=176948  B=768x768 nnz=176948  scratch=2MiB
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589641  kernel=2.78ms  29.33 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_qk_l11_s70_naive_out.npz
-  TOTAL: 227 ms
-
-========================================
-[31/108] vit_mlp_l11_s70 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (14 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (176 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (47 ms)  C=768x768 nnz=589824  kernel=46.78ms  6.97 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/vit_mlp_l11_s70_cusparse_out.npz
-  TOTAL: 286 ms
-
-========================================
-[32/108] vit_mlp_l11_s70 [naive]
-========================================
-  [1/4] Loading NPZ...            (13 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (12 ms)  C=768x768 nnz=589824  kernel=11.78ms  27.68 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_mlp_l11_s70_naive_out.npz
-  TOTAL: 244 ms
-
-========================================
-[33/108] vit_qk_l11_s90 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (1 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (17 ms)  C=768x768 nnz=586574  kernel=17.22ms  0.53 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/vit_qk_l11_s90_cusparse_out.npz
-  TOTAL: 238 ms
-
-========================================
-[34/108] vit_qk_l11_s90 [naive]
-========================================
-  [1/4] Loading NPZ...            (1 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983  scratch=2MiB
-  [2/4] Uploading to GPU...       (164 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (1 ms)  C=768x768 nnz=586574  kernel=1.20ms  7.56 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/vit_qk_l11_s90_naive_out.npz
-  TOTAL: 217 ms
-
-========================================
-[35/108] vit_mlp_l11_s90 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (5 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (162 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (19 ms)  C=768x768 nnz=589754  kernel=18.85ms  1.92 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l11_s90_cusparse_out.npz
-  TOTAL: 238 ms
-
-========================================
-[36/108] vit_mlp_l11_s90 [naive]
-========================================
-  [1/4] Loading NPZ...            (5 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (160 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589754  kernel=2.53ms  14.30 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/vit_mlp_l11_s90_naive_out.npz
+  [1/4] Loading NPZ...            (3 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (21 ms)  C=768x768 nnz=586238  kernel=21.13ms  0.43 GFLOPS
+  [4/4] Saving output...          (56 ms)  -> results/vit_qk_l11_s90_cusparse_out.npz
   TOTAL: 219 ms
 
 ========================================
-[37/108] tllm_qo_l0_s50 [cusparse]
+[34/108] vit_qk_l11_s90 [naive]  A=query x B=key
 ========================================
-  [1/4] Loading NPZ...            (27 ms)  A=2048x2048 nnz=2097151  B=2048x2048 nnz=2097152
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (3 ms)  A=768x768 nnz=58983  B=768x768 nnz=58983  scratch=2MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1 ms)  C=768x768 nnz=586238  kernel=1.39ms  6.51 GFLOPS
+  [4/4] Saving output...          (59 ms)  -> results/vit_qk_l11_s90_naive_out.npz
+  TOTAL: 201 ms
+
+========================================
+[35/108] vit_mlp_l11_s90 [cusparse]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (9 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (34 ms)  C=3072x3072 nnz=3480401  kernel=33.66ms  4.31 GFLOPS
+  [4/4] Saving output...          (342 ms)  -> results/vit_mlp_l11_s90_cusparse_out.npz
+  TOTAL: 523 ms
+
+========================================
+[36/108] vit_mlp_l11_s90 [naive]  A=intermediate x B=output
+========================================
+  [1/4] Loading NPZ...            (9 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (18 ms)  C=3072x3072 nnz=3480401  kernel=17.74ms  8.17 GFLOPS
+  [4/4] Saving output...          (327 ms)  -> results/vit_mlp_l11_s90_naive_out.npz
+  TOTAL: 491 ms
+
+========================================
+[37/108] tllm_qo_l0_s50 [cusparse]  A=q_proj x B=o_proj
+========================================
+  [1/4] Loading NPZ...            (54 ms)  A=2048x2048 nnz=2097150  B=2048x2048 nnz=2097152
+  [2/4] Uploading to GPU...       (142 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [37/108] tllm_qo_l0_s50 [cusparse] failed — continuing
 
 ========================================
-[38/108] tllm_qo_l0_s50 [naive]
+[38/108] tllm_qo_l0_s50 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (21 ms)  A=2048x2048 nnz=2097151  B=2048x2048 nnz=2097152  scratch=16MiB
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (576 ms)  C=2048x2048 nnz=4178496  kernel=575.91ms  7.46 GFLOPS
-  [4/4] Saving output...          (346 ms)  -> results/tllm_qo_l0_s50_naive_out.npz
-  TOTAL: 1113 ms
+  [1/4] Loading NPZ...            (52 ms)  A=2048x2048 nnz=2097150  B=2048x2048 nnz=2097152  scratch=16MiB
+  [2/4] Uploading to GPU...       (142 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (552 ms)  C=2048x2048 nnz=4191749  kernel=552.37ms  7.78 GFLOPS
+  [4/4] Saving output...          (486 ms)  -> results/tllm_qo_l0_s50_naive_out.npz
+  TOTAL: 1233 ms
 
 ========================================
-[39/108] tllm_dg_l0_s50 [cusparse]
+[39/108] tllm_dg_l0_s50 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (74 ms)  A=2048x5632 nnz=5767165  B=5632x2048 nnz=5767168
-  [2/4] Uploading to GPU...       (177 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (188 ms)  A=2048x5632 nnz=5767168  B=5632x2048 nnz=5767154
+  [2/4] Uploading to GPU...       (165 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [39/108] tllm_dg_l0_s50 [cusparse] failed — continuing
 
 ========================================
-[40/108] tllm_dg_l0_s50 [naive]
+[40/108] tllm_dg_l0_s50 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (65 ms)  A=2048x5632 nnz=5767165  B=5632x2048 nnz=5767168  scratch=16MiB
-  [2/4] Uploading to GPU...       (176 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2768 ms)  C=2048x2048 nnz=4184064  kernel=2767.92ms  4.27 GFLOPS
-  [4/4] Saving output...          (336 ms)  -> results/tllm_dg_l0_s50_naive_out.npz
-  TOTAL: 3346 ms
-
-========================================
-[41/108] tllm_qo_l0_s70 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (18 ms)  A=2048x2048 nnz=1258290  B=2048x2048 nnz=1258292
+  [1/4] Loading NPZ...            (134 ms)  A=2048x5632 nnz=5767168  B=5632x2048 nnz=5767154  scratch=16MiB
   [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (207 ms)  C=2048x2048 nnz=3048645  kernel=206.88ms  7.47 GFLOPS
-  [4/4] Saving output...          (253 ms)  -> results/tllm_qo_l0_s70_cusparse_out.npz
-  TOTAL: 647 ms
+  [3/4] Running naive kernel...   (3207 ms)  C=2048x2048 nnz=4184064  kernel=3206.62ms  3.68 GFLOPS
+  [4/4] Saving output...          (363 ms)  -> results/tllm_dg_l0_s50_naive_out.npz
+  TOTAL: 3873 ms
 
 ========================================
-[42/108] tllm_qo_l0_s70 [naive]
+[41/108] tllm_qo_l0_s70 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=2048x2048 nnz=1258290  B=2048x2048 nnz=1258292  scratch=16MiB
-  [2/4] Uploading to GPU...       (176 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (143 ms)  C=2048x2048 nnz=3048645  kernel=142.70ms  10.83 GFLOPS
-  [4/4] Saving output...          (252 ms)  -> results/tllm_qo_l0_s70_naive_out.npz
-  TOTAL: 588 ms
+  [1/4] Loading NPZ...            (33 ms)  A=2048x2048 nnz=1258291  B=2048x2048 nnz=1258291
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (195 ms)  C=2048x2048 nnz=3207574  kernel=194.70ms  7.94 GFLOPS
+  [4/4] Saving output...          (293 ms)  -> results/tllm_qo_l0_s70_cusparse_out.npz
+  TOTAL: 668 ms
 
 ========================================
-[43/108] tllm_dg_l0_s70 [cusparse]
+[42/108] tllm_qo_l0_s70 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (42 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460286
-  [2/4] Uploading to GPU...       (176 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+  [1/4] Loading NPZ...            (30 ms)  A=2048x2048 nnz=1258291  B=2048x2048 nnz=1258291  scratch=16MiB
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (129 ms)  C=2048x2048 nnz=3207574  kernel=128.72ms  12.01 GFLOPS
+  [4/4] Saving output...          (292 ms)  -> results/tllm_qo_l0_s70_naive_out.npz
+  TOTAL: 598 ms
+
+========================================
+[43/108] tllm_dg_l0_s70 [cusparse]  A=down_proj x B=gate_proj
+========================================
+  [1/4] Loading NPZ...            (85 ms)  A=2048x5632 nnz=3460297  B=5632x2048 nnz=3460290
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [43/108] tllm_dg_l0_s70 [cusparse] failed — continuing
 
 ========================================
-[44/108] tllm_dg_l0_s70 [naive]
+[44/108] tllm_dg_l0_s70 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (38 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460286  scratch=16MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (923 ms)  C=2048x2048 nnz=4184064  kernel=923.35ms  4.60 GFLOPS
-  [4/4] Saving output...          (343 ms)  -> results/tllm_dg_l0_s70_naive_out.npz
-  TOTAL: 1478 ms
+  [1/4] Loading NPZ...            (94 ms)  A=2048x5632 nnz=3460297  B=5632x2048 nnz=3460290  scratch=16MiB
+  [2/4] Uploading to GPU...       (147 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1099 ms)  C=2048x2048 nnz=4184064  kernel=1099.43ms  3.87 GFLOPS
+  [4/4] Saving output...          (432 ms)  -> results/tllm_dg_l0_s70_naive_out.npz
+  TOTAL: 1772 ms
 
 ========================================
-[45/108] tllm_qo_l0_s90 [cusparse]
+[45/108] tllm_qo_l0_s90 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419429
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (35 ms)  C=2048x2048 nnz=1666415  kernel=35.20ms  4.88 GFLOPS
-  [4/4] Saving output...          (140 ms)  -> results/tllm_qo_l0_s90_cusparse_out.npz
-  TOTAL: 351 ms
+  [1/4] Loading NPZ...            (15 ms)  A=2048x2048 nnz=419431  B=2048x2048 nnz=419430
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (37 ms)  C=2048x2048 nnz=1472223  kernel=36.65ms  4.69 GFLOPS
+  [4/4] Saving output...          (136 ms)  -> results/tllm_qo_l0_s90_cusparse_out.npz
+  TOTAL: 327 ms
 
 ========================================
-[46/108] tllm_qo_l0_s90 [naive]
+[46/108] tllm_qo_l0_s90 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419429  scratch=16MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (19 ms)  C=2048x2048 nnz=1666415  kernel=19.03ms  9.03 GFLOPS
-  [4/4] Saving output...          (140 ms)  -> results/tllm_qo_l0_s90_naive_out.npz
-  TOTAL: 336 ms
+  [1/4] Loading NPZ...            (14 ms)  A=2048x2048 nnz=419431  B=2048x2048 nnz=419430  scratch=16MiB
+  [2/4] Uploading to GPU...       (125 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (18 ms)  C=2048x2048 nnz=1472223  kernel=17.66ms  9.73 GFLOPS
+  [4/4] Saving output...          (138 ms)  -> results/tllm_qo_l0_s90_naive_out.npz
+  TOTAL: 295 ms
 
 ========================================
-[47/108] tllm_dg_l0_s90 [cusparse]
+[47/108] tllm_dg_l0_s90 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=2048x5632 nnz=1153429  B=5632x2048 nnz=1153432
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (76 ms)  C=2048x2048 nnz=4183874  kernel=75.67ms  6.24 GFLOPS
-  [4/4] Saving output...          (347 ms)  -> results/tllm_dg_l0_s90_cusparse_out.npz
-  TOTAL: 595 ms
+  [1/4] Loading NPZ...            (29 ms)  A=2048x5632 nnz=1153433  B=5632x2048 nnz=1153433
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (79 ms)  C=2048x2048 nnz=4184064  kernel=79.26ms  5.96 GFLOPS
+  [4/4] Saving output...          (424 ms)  -> results/tllm_dg_l0_s90_cusparse_out.npz
+  TOTAL: 656 ms
 
 ========================================
-[48/108] tllm_dg_l0_s90 [naive]
+[48/108] tllm_dg_l0_s90 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (15 ms)  A=2048x5632 nnz=1153429  B=5632x2048 nnz=1153432  scratch=16MiB
-  [2/4] Uploading to GPU...       (174 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (94 ms)  C=2048x2048 nnz=4183874  kernel=94.01ms  5.03 GFLOPS
-  [4/4] Saving output...          (346 ms)  -> results/tllm_dg_l0_s90_naive_out.npz
-  TOTAL: 629 ms
+  [1/4] Loading NPZ...            (29 ms)  A=2048x5632 nnz=1153433  B=5632x2048 nnz=1153433  scratch=16MiB
+  [2/4] Uploading to GPU...       (122 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (120 ms)  C=2048x2048 nnz=4184064  kernel=120.09ms  3.93 GFLOPS
+  [4/4] Saving output...          (412 ms)  -> results/tllm_dg_l0_s90_naive_out.npz
+  TOTAL: 682 ms
 
 ========================================
-[49/108] tllm_qo_l10_s50 [cusparse]
+[49/108] tllm_qo_l10_s50 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (27 ms)  A=2048x2048 nnz=2097148  B=2048x2048 nnz=2097150
-  [2/4] Uploading to GPU...       (174 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (53 ms)  A=2048x2048 nnz=2097145  B=2048x2048 nnz=2097149
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
 WARNING: [49/108] tllm_qo_l10_s50 [cusparse] failed — continuing
 
 ========================================
-[50/108] tllm_qo_l10_s50 [naive]
+[50/108] tllm_qo_l10_s50 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (26 ms)  A=2048x2048 nnz=2097148  B=2048x2048 nnz=2097150  scratch=16MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (784 ms)  C=2048x2048 nnz=4194304  kernel=784.23ms  5.48 GFLOPS
-  [4/4] Saving output...          (342 ms)  -> results/tllm_qo_l10_s50_naive_out.npz
-  TOTAL: 1321 ms
+  [1/4] Loading NPZ...            (52 ms)  A=2048x2048 nnz=2097145  B=2048x2048 nnz=2097149  scratch=16MiB
+  [2/4] Uploading to GPU...       (140 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (869 ms)  C=2048x2048 nnz=4194271  kernel=869.45ms  4.94 GFLOPS
+  [4/4] Saving output...          (428 ms)  -> results/tllm_qo_l10_s50_naive_out.npz
+  TOTAL: 1490 ms
 
 ========================================
-[51/108] tllm_dg_l10_s50 [cusparse]
+[51/108] tllm_dg_l10_s50 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (74 ms)  A=2048x5632 nnz=5767165  B=5632x2048 nnz=5767164
-  [2/4] Uploading to GPU...       (175 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (180 ms)  A=2048x5632 nnz=5767166  B=5632x2048 nnz=5767162
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [51/108] tllm_dg_l10_s50 [cusparse] failed — continuing
 
 ========================================
-[52/108] tllm_dg_l10_s50 [naive]
+[52/108] tllm_dg_l10_s50 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (71 ms)  A=2048x5632 nnz=5767165  B=5632x2048 nnz=5767164  scratch=16MiB
-  [2/4] Uploading to GPU...       (180 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2837 ms)  C=2048x2048 nnz=4192256  kernel=2836.46ms  4.16 GFLOPS
-  [4/4] Saving output...          (336 ms)  -> results/tllm_dg_l10_s50_naive_out.npz
-  TOTAL: 3423 ms
+  [1/4] Loading NPZ...            (136 ms)  A=2048x5632 nnz=5767166  B=5632x2048 nnz=5767162  scratch=16MiB
+  [2/4] Uploading to GPU...       (164 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (3226 ms)  C=2048x2048 nnz=4192256  kernel=3225.60ms  3.66 GFLOPS
+  [4/4] Saving output...          (363 ms)  -> results/tllm_dg_l10_s50_naive_out.npz
+  TOTAL: 3888 ms
 
 ========================================
-[53/108] tllm_qo_l10_s70 [cusparse]
+[53/108] tllm_qo_l10_s70 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (18 ms)  A=2048x2048 nnz=1258290  B=2048x2048 nnz=1258291
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (234 ms)  C=2048x2048 nnz=4192802  kernel=234.42ms  6.60 GFLOPS
-  [4/4] Saving output...          (347 ms)  -> results/tllm_qo_l10_s70_cusparse_out.npz
-  TOTAL: 768 ms
+  [1/4] Loading NPZ...            (31 ms)  A=2048x2048 nnz=1258291  B=2048x2048 nnz=1258289
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (220 ms)  C=2048x2048 nnz=4136094  kernel=219.63ms  7.04 GFLOPS
+  [4/4] Saving output...          (374 ms)  -> results/tllm_qo_l10_s70_cusparse_out.npz
+  TOTAL: 773 ms
 
 ========================================
-[54/108] tllm_qo_l10_s70 [naive]
+[54/108] tllm_qo_l10_s70 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=2048x2048 nnz=1258290  B=2048x2048 nnz=1258291  scratch=16MiB
-  [2/4] Uploading to GPU...       (174 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (241 ms)  C=2048x2048 nnz=4192802  kernel=241.05ms  6.41 GFLOPS
-  [4/4] Saving output...          (347 ms)  -> results/tllm_qo_l10_s70_naive_out.npz
-  TOTAL: 778 ms
+  [1/4] Loading NPZ...            (29 ms)  A=2048x2048 nnz=1258291  B=2048x2048 nnz=1258289  scratch=16MiB
+  [2/4] Uploading to GPU...       (159 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (255 ms)  C=2048x2048 nnz=4136094  kernel=254.77ms  6.07 GFLOPS
+  [4/4] Saving output...          (374 ms)  -> results/tllm_qo_l10_s70_naive_out.npz
+  TOTAL: 817 ms
 
 ========================================
-[55/108] tllm_dg_l10_s70 [cusparse]
+[55/108] tllm_dg_l10_s70 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (41 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460289
-  [2/4] Uploading to GPU...       (172 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (83 ms)  A=2048x5632 nnz=3460298  B=5632x2048 nnz=3460288
+  [2/4] Uploading to GPU...       (145 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [55/108] tllm_dg_l10_s70 [cusparse] failed — continuing
 
 ========================================
-[56/108] tllm_dg_l10_s70 [naive]
+[56/108] tllm_dg_l10_s70 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (39 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460289  scratch=16MiB
-  [2/4] Uploading to GPU...       (174 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (960 ms)  C=2048x2048 nnz=4192256  kernel=960.43ms  4.43 GFLOPS
-  [4/4] Saving output...          (344 ms)  -> results/tllm_dg_l10_s70_naive_out.npz
-  TOTAL: 1517 ms
+  [1/4] Loading NPZ...            (91 ms)  A=2048x5632 nnz=3460298  B=5632x2048 nnz=3460288  scratch=16MiB
+  [2/4] Uploading to GPU...       (145 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1101 ms)  C=2048x2048 nnz=4192256  kernel=1100.67ms  3.86 GFLOPS
+  [4/4] Saving output...          (437 ms)  -> results/tllm_dg_l10_s70_naive_out.npz
+  TOTAL: 1774 ms
 
 ========================================
-[57/108] tllm_qo_l10_s90 [cusparse]
+[57/108] tllm_qo_l10_s90 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419426  B=2048x2048 nnz=419428
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (37 ms)  C=2048x2048 nnz=3744313  kernel=36.80ms  4.67 GFLOPS
-  [4/4] Saving output...          (309 ms)  -> results/tllm_qo_l10_s90_cusparse_out.npz
-  TOTAL: 522 ms
+  [1/4] Loading NPZ...            (15 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419429
+  [2/4] Uploading to GPU...       (140 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (39 ms)  C=2048x2048 nnz=3726234  kernel=39.15ms  4.39 GFLOPS
+  [4/4] Saving output...          (344 ms)  -> results/tllm_qo_l10_s90_cusparse_out.npz
+  TOTAL: 538 ms
 
 ========================================
-[58/108] tllm_qo_l10_s90 [naive]
+[58/108] tllm_qo_l10_s90 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419426  B=2048x2048 nnz=419428  scratch=16MiB
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (21 ms)  C=2048x2048 nnz=3744313  kernel=20.79ms  8.26 GFLOPS
-  [4/4] Saving output...          (310 ms)  -> results/tllm_qo_l10_s90_naive_out.npz
-  TOTAL: 495 ms
+  [1/4] Loading NPZ...            (15 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419429  scratch=16MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (23 ms)  C=2048x2048 nnz=3726234  kernel=23.01ms  7.47 GFLOPS
+  [4/4] Saving output...          (343 ms)  -> results/tllm_qo_l10_s90_naive_out.npz
+  TOTAL: 519 ms
 
 ========================================
-[59/108] tllm_dg_l10_s90 [cusparse]
+[59/108] tllm_dg_l10_s90 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=2048x5632 nnz=1153430  B=5632x2048 nnz=1153431
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (76 ms)  C=2048x2048 nnz=4191204  kernel=76.42ms  6.18 GFLOPS
-  [4/4] Saving output...          (347 ms)  -> results/tllm_dg_l10_s90_cusparse_out.npz
-  TOTAL: 609 ms
+  [1/4] Loading NPZ...            (31 ms)  A=2048x5632 nnz=1153434  B=5632x2048 nnz=1153431
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (81 ms)  C=2048x2048 nnz=4192176  kernel=80.72ms  5.85 GFLOPS
+  [4/4] Saving output...          (455 ms)  -> results/tllm_dg_l10_s90_cusparse_out.npz
+  TOTAL: 705 ms
 
 ========================================
-[60/108] tllm_dg_l10_s90 [naive]
+[60/108] tllm_dg_l10_s90 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (14 ms)  A=2048x5632 nnz=1153430  B=5632x2048 nnz=1153431  scratch=16MiB
-  [2/4] Uploading to GPU...       (177 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (98 ms)  C=2048x2048 nnz=4191204  kernel=98.26ms  4.81 GFLOPS
-  [4/4] Saving output...          (345 ms)  -> results/tllm_dg_l10_s90_naive_out.npz
-  TOTAL: 636 ms
+  [1/4] Loading NPZ...            (28 ms)  A=2048x5632 nnz=1153434  B=5632x2048 nnz=1153431  scratch=16MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (123 ms)  C=2048x2048 nnz=4192176  kernel=122.57ms  3.85 GFLOPS
+  [4/4] Saving output...          (429 ms)  -> results/tllm_dg_l10_s90_naive_out.npz
+  TOTAL: 718 ms
 
 ========================================
-[61/108] tllm_qo_l21_s50 [cusparse]
+[61/108] tllm_qo_l21_s50 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (27 ms)  A=2048x2048 nnz=2097150  B=2048x2048 nnz=2097152
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (54 ms)  A=2048x2048 nnz=2097151  B=2048x2048 nnz=2097152
+  [2/4] Uploading to GPU...       (141 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [61/108] tllm_qo_l21_s50 [cusparse] failed — continuing
 
 ========================================
-[62/108] tllm_qo_l21_s50 [naive]
+[62/108] tllm_qo_l21_s50 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (26 ms)  A=2048x2048 nnz=2097150  B=2048x2048 nnz=2097152  scratch=16MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (737 ms)  C=2048x2048 nnz=4194254  kernel=737.09ms  5.83 GFLOPS
-  [4/4] Saving output...          (341 ms)  -> results/tllm_qo_l21_s50_naive_out.npz
-  TOTAL: 1274 ms
+  [1/4] Loading NPZ...            (53 ms)  A=2048x2048 nnz=2097151  B=2048x2048 nnz=2097152  scratch=16MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (786 ms)  C=2048x2048 nnz=4194109  kernel=786.35ms  5.46 GFLOPS
+  [4/4] Saving output...          (458 ms)  -> results/tllm_qo_l21_s50_naive_out.npz
+  TOTAL: 1435 ms
 
 ========================================
-[63/108] tllm_dg_l21_s50 [cusparse]
+[63/108] tllm_dg_l21_s50 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (74 ms)  A=2048x5632 nnz=5767168  B=5632x2048 nnz=5767151
-  [2/4] Uploading to GPU...       (180 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (182 ms)  A=2048x5632 nnz=5767156  B=5632x2048 nnz=5767160
+  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [63/108] tllm_dg_l21_s50 [cusparse] failed — continuing
 
 ========================================
-[64/108] tllm_dg_l21_s50 [naive]
+[64/108] tllm_dg_l21_s50 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (71 ms)  A=2048x5632 nnz=5767168  B=5632x2048 nnz=5767151  scratch=16MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2820 ms)  C=2048x2048 nnz=4194304  kernel=2820.37ms  4.19 GFLOPS
-  [4/4] Saving output...          (335 ms)  -> results/tllm_dg_l21_s50_naive_out.npz
-  TOTAL: 3400 ms
+  [1/4] Loading NPZ...            (181 ms)  A=2048x5632 nnz=5767156  B=5632x2048 nnz=5767160  scratch=16MiB
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (3261 ms)  C=2048x2048 nnz=4194304  kernel=3260.69ms  3.62 GFLOPS
+  [4/4] Saving output...          (390 ms)  -> results/tllm_dg_l21_s50_naive_out.npz
+  TOTAL: 3980 ms
 
 ========================================
-[65/108] tllm_qo_l21_s70 [cusparse]
+[65/108] tllm_qo_l21_s70 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (17 ms)  A=2048x2048 nnz=1258292  B=2048x2048 nnz=1258289
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (242 ms)  C=2048x2048 nnz=4187850  kernel=242.29ms  6.38 GFLOPS
-  [4/4] Saving output...          (346 ms)  -> results/tllm_qo_l21_s70_cusparse_out.npz
-  TOTAL: 775 ms
+  [1/4] Loading NPZ...            (32 ms)  A=2048x2048 nnz=1258289  B=2048x2048 nnz=1258288
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (228 ms)  C=2048x2048 nnz=4185890  kernel=228.12ms  6.78 GFLOPS
+  [4/4] Saving output...          (413 ms)  -> results/tllm_qo_l21_s70_cusparse_out.npz
+  TOTAL: 811 ms
 
 ========================================
-[66/108] tllm_qo_l21_s70 [naive]
+[66/108] tllm_qo_l21_s70 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=2048x2048 nnz=1258292  B=2048x2048 nnz=1258289  scratch=16MiB
-  [2/4] Uploading to GPU...       (171 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (240 ms)  C=2048x2048 nnz=4187850  kernel=240.04ms  6.44 GFLOPS
-  [4/4] Saving output...          (347 ms)  -> results/tllm_qo_l21_s70_naive_out.npz
-  TOTAL: 774 ms
+  [1/4] Loading NPZ...            (35 ms)  A=2048x2048 nnz=1258289  B=2048x2048 nnz=1258288  scratch=16MiB
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (259 ms)  C=2048x2048 nnz=4185890  kernel=259.42ms  5.96 GFLOPS
+  [4/4] Saving output...          (414 ms)  -> results/tllm_qo_l21_s70_naive_out.npz
+  TOTAL: 856 ms
 
 ========================================
-[67/108] tllm_dg_l21_s70 [cusparse]
+[67/108] tllm_dg_l21_s70 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (41 ms)  A=2048x5632 nnz=3460297  B=5632x2048 nnz=3460283
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
+  [1/4] Loading NPZ...            (94 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460295
+  [2/4] Uploading to GPU...       (145 ms)  (driver init included on first run of session)
   [3/4] Running cuSPARSE...     cuSPARSE error 11 at gpu_baseline.cu:89
 WARNING: [67/108] tllm_dg_l21_s70 [cusparse] failed — continuing
 
 ========================================
-[68/108] tllm_dg_l21_s70 [naive]
+[68/108] tllm_dg_l21_s70 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (39 ms)  A=2048x5632 nnz=3460297  B=5632x2048 nnz=3460283  scratch=16MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (979 ms)  C=2048x2048 nnz=4194304  kernel=978.88ms  4.34 GFLOPS
-  [4/4] Saving output...          (341 ms)  -> results/tllm_dg_l21_s70_naive_out.npz
-  TOTAL: 1532 ms
+  [1/4] Loading NPZ...            (92 ms)  A=2048x5632 nnz=3460301  B=5632x2048 nnz=3460295  scratch=16MiB
+  [2/4] Uploading to GPU...       (143 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1128 ms)  C=2048x2048 nnz=4194304  kernel=1128.25ms  3.77 GFLOPS
+  [4/4] Saving output...          (433 ms)  -> results/tllm_dg_l21_s70_naive_out.npz
+  TOTAL: 1797 ms
 
 ========================================
-[69/108] tllm_qo_l21_s90 [cusparse]
+[69/108] tllm_qo_l21_s90 [cusparse]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419420
-  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (43 ms)  C=2048x2048 nnz=3995754  kernel=42.45ms  4.05 GFLOPS
-  [4/4] Saving output...          (331 ms)  -> results/tllm_qo_l21_s90_cusparse_out.npz
-  TOTAL: 548 ms
+  [1/4] Loading NPZ...            (14 ms)  A=2048x2048 nnz=419431  B=2048x2048 nnz=419424
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (45 ms)  C=2048x2048 nnz=4011575  kernel=44.76ms  3.84 GFLOPS
+  [4/4] Saving output...          (379 ms)  -> results/tllm_qo_l21_s90_cusparse_out.npz
+  TOTAL: 577 ms
 
 ========================================
-[70/108] tllm_qo_l21_s90 [naive]
+[70/108] tllm_qo_l21_s90 [naive]  A=q_proj x B=o_proj
 ========================================
-  [1/4] Loading NPZ...            (8 ms)  A=2048x2048 nnz=419430  B=2048x2048 nnz=419420  scratch=16MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (25 ms)  C=2048x2048 nnz=3995754  kernel=25.07ms  6.85 GFLOPS
-  [4/4] Saving output...          (331 ms)  -> results/tllm_qo_l21_s90_naive_out.npz
-  TOTAL: 536 ms
+  [1/4] Loading NPZ...            (15 ms)  A=2048x2048 nnz=419431  B=2048x2048 nnz=419424  scratch=16MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (28 ms)  C=2048x2048 nnz=4011575  kernel=27.86ms  6.17 GFLOPS
+  [4/4] Saving output...          (373 ms)  -> results/tllm_qo_l21_s90_naive_out.npz
+  TOTAL: 553 ms
 
 ========================================
-[71/108] tllm_dg_l21_s90 [cusparse]
+[71/108] tllm_dg_l21_s90 [cusparse]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (17 ms)  A=2048x5632 nnz=1153433  B=5632x2048 nnz=1153425
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (83 ms)  C=2048x2048 nnz=4194297  kernel=82.49ms  5.73 GFLOPS
-  [4/4] Saving output...          (345 ms)  -> results/tllm_dg_l21_s90_cusparse_out.npz
-  TOTAL: 611 ms
+  [1/4] Loading NPZ...            (29 ms)  A=2048x5632 nnz=1153434  B=5632x2048 nnz=1153434
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (85 ms)  C=2048x2048 nnz=4194304  kernel=85.21ms  5.54 GFLOPS
+  [4/4] Saving output...          (418 ms)  -> results/tllm_dg_l21_s90_cusparse_out.npz
+  TOTAL: 656 ms
 
 ========================================
-[72/108] tllm_dg_l21_s90 [naive]
+[72/108] tllm_dg_l21_s90 [naive]  A=down_proj x B=gate_proj
 ========================================
-  [1/4] Loading NPZ...            (15 ms)  A=2048x5632 nnz=1153433  B=5632x2048 nnz=1153425  scratch=16MiB
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (102 ms)  C=2048x2048 nnz=4194297  kernel=102.08ms  4.63 GFLOPS
-  [4/4] Saving output...          (344 ms)  -> results/tllm_dg_l21_s90_naive_out.npz
-  TOTAL: 629 ms
+  [1/4] Loading NPZ...            (29 ms)  A=2048x5632 nnz=1153434  B=5632x2048 nnz=1153434  scratch=16MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (126 ms)  C=2048x2048 nnz=4194304  kernel=126.12ms  3.75 GFLOPS
+  [4/4] Saving output...          (416 ms)  -> results/tllm_dg_l21_s90_naive_out.npz
+  TOTAL: 708 ms
 
 ========================================
-[73/108] gpt2_attn_l0_s50 [cusparse]
+[73/108] gpt2_attn_l0_s50 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (10 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (91 ms)  C=2304x768 nnz=1769472  kernel=91.01ms  7.47 GFLOPS
-  [4/4] Saving output...          (148 ms)  -> results/gpt2_attn_l0_s50_cusparse_out.npz
-  TOTAL: 416 ms
+  [1/4] Loading NPZ...            (16 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (124 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (88 ms)  C=2304x768 nnz=1769472  kernel=87.67ms  7.75 GFLOPS
+  [4/4] Saving output...          (165 ms)  -> results/gpt2_attn_l0_s50_cusparse_out.npz
+  TOTAL: 392 ms
 
 ========================================
-[74/108] gpt2_attn_l0_s50 [naive]
+[74/108] gpt2_attn_l0_s50 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (9 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
-  [2/4] Uploading to GPU...       (173 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (35 ms)  C=2304x768 nnz=1769472  kernel=35.29ms  19.25 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l0_s50_naive_out.npz
-  TOTAL: 367 ms
+  [1/4] Loading NPZ...            (16 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (27 ms)  C=2304x768 nnz=1769472  kernel=27.39ms  24.81 GFLOPS
+  [4/4] Saving output...          (167 ms)  -> results/gpt2_attn_l0_s50_naive_out.npz
+  TOTAL: 348 ms
 
 ========================================
-[75/108] gpt2_mlp_l0_s50 [cusparse]
+[75/108] gpt2_mlp_l0_s50 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (17 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (112 ms)  C=768x768 nnz=589824  kernel=111.89ms  8.10 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l0_s50_cusparse_out.npz
-  TOTAL: 350 ms
+  [1/4] Loading NPZ...            (30 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (136 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [75/108] gpt2_mlp_l0_s50 [cusparse] failed — continuing
 
 ========================================
-[76/108] gpt2_mlp_l0_s50 [naive]
+[76/108] gpt2_mlp_l0_s50 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (16 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (175 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (26 ms)  C=768x768 nnz=589824  kernel=25.88ms  35.00 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/gpt2_mlp_l0_s50_naive_out.npz
-  TOTAL: 268 ms
+  [1/4] Loading NPZ...            (28 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1067 ms)  C=3072x3072 nnz=9427799  kernel=1067.16ms  3.40 GFLOPS
+  [4/4] Saving output...          (847 ms)  -> results/gpt2_mlp_l0_s50_naive_out.npz
+  TOTAL: 2095 ms
 
 ========================================
-[77/108] gpt2_attn_l0_s70 [cusparse]
+[77/108] gpt2_attn_l0_s70 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (42 ms)  C=2304x768 nnz=1684600  kernel=41.50ms  5.89 GFLOPS
-  [4/4] Saving output...          (142 ms)  -> results/gpt2_attn_l0_s70_cusparse_out.npz
-  TOTAL: 359 ms
+  [1/4] Loading NPZ...            (12 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (150 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (44 ms)  C=2304x768 nnz=1636930  kernel=43.70ms  5.60 GFLOPS
+  [4/4] Saving output...          (151 ms)  -> results/gpt2_attn_l0_s70_cusparse_out.npz
+  TOTAL: 357 ms
 
 ========================================
-[78/108] gpt2_attn_l0_s70 [naive]
+[78/108] gpt2_attn_l0_s70 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (9 ms)  C=2304x768 nnz=1684600  kernel=9.08ms  26.95 GFLOPS
-  [4/4] Saving output...          (142 ms)  -> results/gpt2_attn_l0_s70_naive_out.npz
-  TOTAL: 328 ms
+  [1/4] Loading NPZ...            (12 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (10 ms)  C=2304x768 nnz=1636930  kernel=9.76ms  25.06 GFLOPS
+  [4/4] Saving output...          (153 ms)  -> results/gpt2_attn_l0_s70_naive_out.npz
+  TOTAL: 327 ms
 
 ========================================
-[79/108] gpt2_mlp_l0_s70 [cusparse]
+[79/108] gpt2_mlp_l0_s70 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (12 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (49 ms)  C=768x768 nnz=589781  kernel=49.00ms  6.66 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l0_s70_cusparse_out.npz
-  TOTAL: 268 ms
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (216 ms)  C=3072x3072 nnz=9419270  kernel=216.06ms  6.04 GFLOPS
+  [4/4] Saving output...          (851 ms)  -> results/gpt2_mlp_l0_s70_cusparse_out.npz
+  TOTAL: 1237 ms
 
 ========================================
-[80/108] gpt2_mlp_l0_s70 [naive]
+[80/108] gpt2_mlp_l0_s70 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (11 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (11 ms)  C=768x768 nnz=589781  kernel=11.11ms  29.36 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/gpt2_mlp_l0_s70_naive_out.npz
-  TOTAL: 242 ms
+  [1/4] Loading NPZ...            (20 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (390 ms)  C=3072x3072 nnz=9419270  kernel=389.65ms  3.35 GFLOPS
+  [4/4] Saving output...          (845 ms)  -> results/gpt2_mlp_l0_s70_naive_out.npz
+  TOTAL: 1405 ms
 
 ========================================
-[81/108] gpt2_attn_l0_s90 [cusparse]
+[81/108] gpt2_attn_l0_s90 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (3 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (18 ms)  C=2304x768 nnz=1096119  kernel=18.00ms  1.51 GFLOPS
-  [4/4] Saving output...          (93 ms)  -> results/gpt2_attn_l0_s90_cusparse_out.npz
-  TOTAL: 271 ms
+  [1/4] Loading NPZ...            (4 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (23 ms)  C=2304x768 nnz=1082521  kernel=23.08ms  1.18 GFLOPS
+  [4/4] Saving output...          (100 ms)  -> results/gpt2_attn_l0_s90_cusparse_out.npz
+  TOTAL: 282 ms
 
 ========================================
-[82/108] gpt2_attn_l0_s90 [naive]
+[82/108] gpt2_attn_l0_s90 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1096119  kernel=1.85ms  14.70 GFLOPS
-  [4/4] Saving output...          (93 ms)  -> results/gpt2_attn_l0_s90_naive_out.npz
-  TOTAL: 267 ms
-
-========================================
-[83/108] gpt2_mlp_l0_s90 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (19 ms)  C=768x768 nnz=582806  kernel=19.29ms  1.88 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l0_s90_cusparse_out.npz
-  TOTAL: 244 ms
-
-========================================
-[84/108] gpt2_mlp_l0_s90 [naive]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=582806  kernel=3.13ms  11.58 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l0_s90_naive_out.npz
-  TOTAL: 215 ms
-
-========================================
-[85/108] gpt2_attn_l5_s50 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (10 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (88 ms)  C=2304x768 nnz=1769472  kernel=87.74ms  7.74 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l5_s50_cusparse_out.npz
-  TOTAL: 416 ms
-
-========================================
-[86/108] gpt2_attn_l5_s50 [naive]
-========================================
-  [1/4] Loading NPZ...            (9 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (32 ms)  C=2304x768 nnz=1769472  kernel=31.65ms  21.47 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l5_s50_naive_out.npz
-  TOTAL: 358 ms
-
-========================================
-[87/108] gpt2_mlp_l5_s50 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (17 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (168 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (113 ms)  C=768x768 nnz=589683  kernel=113.28ms  8.00 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l5_s50_cusparse_out.npz
-  TOTAL: 350 ms
-
-========================================
-[88/108] gpt2_mlp_l5_s50 [naive]
-========================================
-  [1/4] Loading NPZ...            (16 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (163 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (27 ms)  C=768x768 nnz=589683  kernel=26.96ms  33.61 GFLOPS
-  [4/4] Saving output...          (49 ms)  -> results/gpt2_mlp_l5_s50_naive_out.npz
+  [1/4] Loading NPZ...            (4 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
+  [2/4] Uploading to GPU...       (148 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1082521  kernel=2.28ms  11.92 GFLOPS
+  [4/4] Saving output...          (102 ms)  -> results/gpt2_attn_l0_s90_naive_out.npz
   TOTAL: 256 ms
 
 ========================================
-[89/108] gpt2_attn_l5_s70 [cusparse]
+[83/108] gpt2_mlp_l0_s90 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (40 ms)  C=2304x768 nnz=1769136  kernel=39.64ms  6.17 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l5_s70_cusparse_out.npz
-  TOTAL: 352 ms
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (142 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (39 ms)  C=3072x3072 nnz=8533088  kernel=38.71ms  3.75 GFLOPS
+  [4/4] Saving output...          (766 ms)  -> results/gpt2_mlp_l0_s90_cusparse_out.npz
+  TOTAL: 955 ms
 
 ========================================
-[90/108] gpt2_attn_l5_s70 [naive]
+[84/108] gpt2_mlp_l0_s90 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (6 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
-  [2/4] Uploading to GPU...       (159 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (12 ms)  C=2304x768 nnz=1769136  kernel=12.46ms  19.63 GFLOPS
-  [4/4] Saving output...          (148 ms)  -> results/gpt2_attn_l5_s70_naive_out.npz
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (142 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (39 ms)  C=3072x3072 nnz=8533088  kernel=39.02ms  3.72 GFLOPS
+  [4/4] Saving output...          (913 ms)  -> results/gpt2_mlp_l0_s90_naive_out.npz
+  TOTAL: 1102 ms
+
+========================================
+[85/108] gpt2_attn_l5_s50 [cusparse]  A=c_attn x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (15 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (87 ms)  C=2304x768 nnz=1769472  kernel=86.90ms  7.82 GFLOPS
+  [4/4] Saving output...          (165 ms)  -> results/gpt2_attn_l5_s50_cusparse_out.npz
+  TOTAL: 421 ms
+
+========================================
+[86/108] gpt2_attn_l5_s50 [naive]  A=c_attn x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (14 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
+  [2/4] Uploading to GPU...       (153 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (25 ms)  C=2304x768 nnz=1769472  kernel=25.16ms  27.00 GFLOPS
+  [4/4] Saving output...          (167 ms)  -> results/gpt2_attn_l5_s50_naive_out.npz
+  TOTAL: 359 ms
+
+========================================
+[87/108] gpt2_mlp_l5_s50 [cusparse]  A=c_fc x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (30 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [87/108] gpt2_mlp_l5_s50 [cusparse] failed — continuing
+
+========================================
+[88/108] gpt2_mlp_l5_s50 [naive]  A=c_fc x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (30 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (921 ms)  C=3072x3072 nnz=9437184  kernel=920.56ms  3.94 GFLOPS
+  [4/4] Saving output...          (848 ms)  -> results/gpt2_mlp_l5_s50_naive_out.npz
+  TOTAL: 1955 ms
+
+========================================
+[89/108] gpt2_attn_l5_s70 [cusparse]  A=c_attn x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (13 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (42 ms)  C=2304x768 nnz=1769471  kernel=41.80ms  5.85 GFLOPS
+  [4/4] Saving output...          (165 ms)  -> results/gpt2_attn_l5_s70_cusparse_out.npz
+  TOTAL: 375 ms
+
+========================================
+[90/108] gpt2_attn_l5_s70 [naive]  A=c_attn x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (12 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (10 ms)  C=2304x768 nnz=1769471  kernel=10.22ms  23.94 GFLOPS
+  [4/4] Saving output...          (165 ms)  -> results/gpt2_attn_l5_s70_naive_out.npz
+  TOTAL: 342 ms
+
+========================================
+[91/108] gpt2_mlp_l5_s70 [cusparse]  A=c_fc x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (214 ms)  C=3072x3072 nnz=9437149  kernel=213.82ms  6.10 GFLOPS
+  [4/4] Saving output...          (843 ms)  -> results/gpt2_mlp_l5_s70_cusparse_out.npz
+  TOTAL: 1229 ms
+
+========================================
+[92/108] gpt2_mlp_l5_s70 [naive]  A=c_fc x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (19 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (344 ms)  C=3072x3072 nnz=9437149  kernel=344.40ms  3.79 GFLOPS
+  [4/4] Saving output...          (845 ms)  -> results/gpt2_mlp_l5_s70_naive_out.npz
+  TOTAL: 1359 ms
+
+========================================
+[93/108] gpt2_attn_l5_s90 [cusparse]  A=c_attn x B=c_proj
+========================================
+  [1/4] Loading NPZ...            (4 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (152 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (22 ms)  C=2304x768 nnz=1560929  kernel=22.19ms  1.22 GFLOPS
+  [4/4] Saving output...          (146 ms)  -> results/gpt2_attn_l5_s90_cusparse_out.npz
   TOTAL: 325 ms
 
 ========================================
-[91/108] gpt2_mlp_l5_s70 [cusparse]
+[94/108] gpt2_attn_l5_s90 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (11 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (49 ms)  C=768x768 nnz=588726  kernel=49.02ms  6.65 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l5_s70_cusparse_out.npz
-  TOTAL: 280 ms
+  [1/4] Loading NPZ...            (4 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1560929  kernel=2.18ms  12.48 GFLOPS
+  [4/4] Saving output...          (148 ms)  -> results/gpt2_attn_l5_s90_naive_out.npz
+  TOTAL: 306 ms
 
 ========================================
-[92/108] gpt2_mlp_l5_s70 [naive]
+[95/108] gpt2_mlp_l5_s90 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (11 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (14 ms)  C=768x768 nnz=588726  kernel=13.64ms  23.91 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l5_s70_naive_out.npz
-  TOTAL: 231 ms
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (38 ms)  C=3072x3072 nnz=8793950  kernel=37.81ms  3.83 GFLOPS
+  [4/4] Saving output...          (785 ms)  -> results/gpt2_mlp_l5_s90_cusparse_out.npz
+  TOTAL: 983 ms
 
 ========================================
-[93/108] gpt2_attn_l5_s90 [cusparse]
+[96/108] gpt2_mlp_l5_s90 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (172 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (18 ms)  C=2304x768 nnz=1416042  kernel=17.91ms  1.52 GFLOPS
-  [4/4] Saving output...          (119 ms)  -> results/gpt2_attn_l5_s90_cusparse_out.npz
-  TOTAL: 311 ms
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (154 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (35 ms)  C=3072x3072 nnz=8793950  kernel=35.08ms  4.13 GFLOPS
+  [4/4] Saving output...          (789 ms)  -> results/gpt2_mlp_l5_s90_naive_out.npz
+  TOTAL: 985 ms
 
 ========================================
-[94/108] gpt2_attn_l5_s90 [naive]
+[97/108] gpt2_attn_l11_s50 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1416042  kernel=2.17ms  12.50 GFLOPS
-  [4/4] Saving output...          (119 ms)  -> results/gpt2_attn_l5_s90_naive_out.npz
-  TOTAL: 294 ms
+  [1/4] Loading NPZ...            (16 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (86 ms)  C=2304x768 nnz=1769472  kernel=85.48ms  7.95 GFLOPS
+  [4/4] Saving output...          (163 ms)  -> results/gpt2_attn_l11_s50_cusparse_out.npz
+  TOTAL: 415 ms
 
 ========================================
-[95/108] gpt2_mlp_l5_s90 [cusparse]
+[98/108] gpt2_attn_l11_s50 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (161 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (19 ms)  C=768x768 nnz=585377  kernel=18.87ms  1.92 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l5_s90_cusparse_out.npz
-  TOTAL: 235 ms
+  [1/4] Loading NPZ...            (15 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
+  [2/4] Uploading to GPU...       (151 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (28 ms)  C=2304x768 nnz=1769472  kernel=27.87ms  24.38 GFLOPS
+  [4/4] Saving output...          (165 ms)  -> results/gpt2_attn_l11_s50_naive_out.npz
+  TOTAL: 360 ms
 
 ========================================
-[96/108] gpt2_mlp_l5_s90 [naive]
+[99/108] gpt2_mlp_l11_s50 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (166 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (4 ms)  C=768x768 nnz=585377  kernel=4.16ms  8.70 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l5_s90_naive_out.npz
-  TOTAL: 226 ms
+  [1/4] Loading NPZ...            (28 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648
+  [2/4] Uploading to GPU...       (152 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...     CUDA error out of memory at gpu_baseline.cu:106
+WARNING: [99/108] gpt2_mlp_l11_s50 [cusparse] failed — continuing
 
 ========================================
-[97/108] gpt2_attn_l11_s50 [cusparse]
+[100/108] gpt2_mlp_l11_s50 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (9 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912
-  [2/4] Uploading to GPU...       (157 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (88 ms)  C=2304x768 nnz=1769472  kernel=87.87ms  7.73 GFLOPS
-  [4/4] Saving output...          (148 ms)  -> results/gpt2_attn_l11_s50_cusparse_out.npz
-  TOTAL: 402 ms
+  [1/4] Loading NPZ...            (30 ms)  A=3072x768 nnz=1179648  B=768x3072 nnz=1179648  scratch=36MiB
+  [2/4] Uploading to GPU...       (137 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (1002 ms)  C=3072x3072 nnz=9437184  kernel=1002.32ms  3.62 GFLOPS
+  [4/4] Saving output...          (1079 ms)  -> results/gpt2_mlp_l11_s50_naive_out.npz
+  TOTAL: 2248 ms
 
 ========================================
-[98/108] gpt2_attn_l11_s50 [naive]
+[101/108] gpt2_attn_l11_s70 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (9 ms)  A=2304x768 nnz=884736  B=768x768 nnz=294912  scratch=6MiB
-  [2/4] Uploading to GPU...       (155 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (40 ms)  C=2304x768 nnz=1769472  kernel=39.57ms  17.17 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l11_s50_naive_out.npz
-  TOTAL: 352 ms
+  [1/4] Loading NPZ...            (12 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
+  [2/4] Uploading to GPU...       (138 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (41 ms)  C=2304x768 nnz=1769472  kernel=41.32ms  5.92 GFLOPS
+  [4/4] Saving output...          (162 ms)  -> results/gpt2_attn_l11_s70_cusparse_out.npz
+  TOTAL: 354 ms
 
 ========================================
-[99/108] gpt2_mlp_l11_s50 [cusparse]
+[102/108] gpt2_attn_l11_s70 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (17 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648
-  [2/4] Uploading to GPU...       (169 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (114 ms)  C=768x768 nnz=589824  kernel=113.94ms  7.95 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l11_s50_cusparse_out.npz
-  TOTAL: 351 ms
+  [1/4] Loading NPZ...            (12 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
+  [2/4] Uploading to GPU...       (125 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (11 ms)  C=2304x768 nnz=1769472  kernel=10.94ms  22.36 GFLOPS
+  [4/4] Saving output...          (166 ms)  -> results/gpt2_attn_l11_s70_naive_out.npz
+  TOTAL: 314 ms
 
 ========================================
-[100/108] gpt2_mlp_l11_s50 [naive]
+[103/108] gpt2_mlp_l11_s70 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (14 ms)  A=768x3072 nnz=1179648  B=3072x768 nnz=1179648  scratch=2MiB
-  [2/4] Uploading to GPU...       (175 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (29 ms)  C=768x768 nnz=589824  kernel=28.55ms  31.74 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/gpt2_mlp_l11_s50_naive_out.npz
-  TOTAL: 268 ms
+  [1/4] Loading NPZ...            (21 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789
+  [2/4] Uploading to GPU...       (123 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (213 ms)  C=3072x3072 nnz=9434003  kernel=213.16ms  6.12 GFLOPS
+  [4/4] Saving output...          (1080 ms)  -> results/gpt2_mlp_l11_s70_cusparse_out.npz
+  TOTAL: 1437 ms
 
 ========================================
-[101/108] gpt2_attn_l11_s70 [cusparse]
+[104/108] gpt2_mlp_l11_s70 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948
-  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (40 ms)  C=2304x768 nnz=1769469  kernel=39.76ms  6.15 GFLOPS
-  [4/4] Saving output...          (148 ms)  -> results/gpt2_attn_l11_s70_cusparse_out.npz
-  TOTAL: 362 ms
+  [1/4] Loading NPZ...            (20 ms)  A=3072x768 nnz=707789  B=768x3072 nnz=707789  scratch=36MiB
+  [2/4] Uploading to GPU...       (136 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (364 ms)  C=3072x3072 nnz=9434003  kernel=363.89ms  3.59 GFLOPS
+  [4/4] Saving output...          (1058 ms)  -> results/gpt2_mlp_l11_s70_naive_out.npz
+  TOTAL: 1578 ms
 
 ========================================
-[102/108] gpt2_attn_l11_s70 [naive]
+[105/108] gpt2_attn_l11_s90 [cusparse]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (7 ms)  A=2304x768 nnz=530842  B=768x768 nnz=176948  scratch=6MiB
-  [2/4] Uploading to GPU...       (167 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (14 ms)  C=2304x768 nnz=1769469  kernel=14.42ms  16.96 GFLOPS
-  [4/4] Saving output...          (149 ms)  -> results/gpt2_attn_l11_s70_naive_out.npz
-  TOTAL: 336 ms
+  [1/4] Loading NPZ...            (5 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
+  [2/4] Uploading to GPU...       (139 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (22 ms)  C=2304x768 nnz=1627325  kernel=22.06ms  1.23 GFLOPS
+  [4/4] Saving output...          (153 ms)  -> results/gpt2_attn_l11_s90_cusparse_out.npz
+  TOTAL: 319 ms
 
 ========================================
-[103/108] gpt2_mlp_l11_s70 [cusparse]
+[106/108] gpt2_attn_l11_s90 [naive]  A=c_attn x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (12 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789
-  [2/4] Uploading to GPU...       (161 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (50 ms)  C=768x768 nnz=589824  kernel=49.78ms  6.55 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l11_s70_cusparse_out.npz
-  TOTAL: 274 ms
+  [1/4] Loading NPZ...            (4 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
+  [2/4] Uploading to GPU...       (125 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1627325  kernel=2.38ms  11.41 GFLOPS
+  [4/4] Saving output...          (153 ms)  -> results/gpt2_attn_l11_s90_naive_out.npz
+  TOTAL: 284 ms
 
 ========================================
-[104/108] gpt2_mlp_l11_s70 [naive]
+[107/108] gpt2_mlp_l11_s90 [cusparse]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (10 ms)  A=768x3072 nnz=707789  B=3072x768 nnz=707789  scratch=2MiB
-  [2/4] Uploading to GPU...       (156 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (13 ms)  C=768x768 nnz=589824  kernel=12.61ms  25.86 GFLOPS
-  [4/4] Saving output...          (50 ms)  -> results/gpt2_mlp_l11_s70_naive_out.npz
-  TOTAL: 229 ms
+  [1/4] Loading NPZ...            (9 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930
+  [2/4] Uploading to GPU...       (149 ms)  (driver init included on first run of session)
+  [3/4] Running cuSPARSE...       (39 ms)  C=3072x3072 nnz=8676531  kernel=39.05ms  3.71 GFLOPS
+  [4/4] Saving output...          (777 ms)  -> results/gpt2_mlp_l11_s90_cusparse_out.npz
+  TOTAL: 975 ms
 
 ========================================
-[105/108] gpt2_attn_l11_s90 [cusparse]
+[108/108] gpt2_mlp_l11_s90 [naive]  A=c_fc x B=c_proj
 ========================================
-  [1/4] Loading NPZ...            (2 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983
-  [2/4] Uploading to GPU...       (175 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (18 ms)  C=2304x768 nnz=1530454  kernel=17.60ms  1.54 GFLOPS
-  [4/4] Saving output...          (129 ms)  -> results/gpt2_attn_l11_s90_cusparse_out.npz
-  TOTAL: 324 ms
+  [1/4] Loading NPZ...            (8 ms)  A=3072x768 nnz=235930  B=768x3072 nnz=235930  scratch=36MiB
+  [2/4] Uploading to GPU...       (152 ms)  (driver init included on first run of session)
+  [3/4] Running naive kernel...   (39 ms)  C=3072x3072 nnz=8676531  kernel=39.42ms  3.68 GFLOPS
+  [4/4] Saving output...          (776 ms)  -> results/gpt2_mlp_l11_s90_naive_out.npz
+  TOTAL: 976 ms
 
-========================================
-[106/108] gpt2_attn_l11_s90 [naive]
-========================================
-  [1/4] Loading NPZ...            (2 ms)  A=2304x768 nnz=176948  B=768x768 nnz=58983  scratch=6MiB
-  [2/4] Uploading to GPU...       (158 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (2 ms)  C=2304x768 nnz=1530454  kernel=2.25ms  12.09 GFLOPS
-  [4/4] Saving output...          (129 ms)  -> results/gpt2_attn_l11_s90_naive_out.npz
-  TOTAL: 292 ms
-
-========================================
-[107/108] gpt2_mlp_l11_s90 [cusparse]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930
-  [2/4] Uploading to GPU...       (174 ms)  (driver init included on first run of session)
-  [3/4] Running cuSPARSE...       (20 ms)  C=768x768 nnz=589788  kernel=19.97ms  1.81 GFLOPS
-  [4/4] Saving output...          (51 ms)  -> results/gpt2_mlp_l11_s90_cusparse_out.npz
-  TOTAL: 250 ms
-
-========================================
-[108/108] gpt2_mlp_l11_s90 [naive]
-========================================
-  [1/4] Loading NPZ...            (4 ms)  A=768x3072 nnz=235930  B=3072x768 nnz=235930  scratch=2MiB
-  [2/4] Uploading to GPU...       (170 ms)  (driver init included on first run of session)
-  [3/4] Running naive kernel...   (3 ms)  C=768x768 nnz=589788  kernel=3.20ms  11.32 GFLOPS
-  [4/4] Saving output...          (52 ms)  -> results/gpt2_mlp_l11_s90_naive_out.npz
-  TOTAL: 229 ms
-
-=== Run summary: 99 passed, 9 failed ===
+=== Run summary: 93 passed, 15 failed ===
 
 === Real data correctness + timing check ===
 
 ==========================================================================================
 Label                        Kernel     Status                   MaxErr        ms   GFLOPS
 ------------------------------------------------------------------------------------------
-vit_qk_l0_s50                cusparse   PASS                   2.38e-06     41.07     5.51
-vit_qk_l0_s50                naive      PASS                   4.77e-06      7.41    30.58
-vit_mlp_l0_s50               cusparse   PASS                   9.54e-07    113.02     8.02
-vit_mlp_l0_s50               naive      PASS                   4.77e-06     26.79    33.82
-vit_qk_l0_s70                cusparse   PASS                   2.15e-06     24.41     3.34
-vit_qk_l0_s70                naive      PASS                   3.81e-06      3.85    21.18
-vit_mlp_l0_s70               cusparse   PASS                   7.15e-07     48.73     6.69
-vit_mlp_l0_s70               naive      PASS                   2.62e-06     11.03    29.56
-vit_qk_l0_s90                cusparse   PASS                   9.54e-07     18.03     0.50
-vit_qk_l0_s90                naive      PASS                   2.50e-06      1.48     6.12
-vit_mlp_l0_s90               cusparse   PASS                   4.77e-07     20.06     1.81
-vit_mlp_l0_s90               naive      PASS                   1.67e-06      2.36    15.37
-vit_qk_l5_s50                cusparse   PASS                   2.98e-07     41.63     5.44
-vit_qk_l5_s50                naive      PASS                   8.34e-07      6.17    36.72
-vit_mlp_l5_s50               cusparse   PASS                   3.81e-06    113.81     7.96
-vit_mlp_l5_s50               naive      PASS                   2.29e-05     25.95    34.92
-vit_qk_l5_s70                cusparse   PASS                   1.84e-07     25.50     3.20
-vit_qk_l5_s70                naive      PASS                   5.96e-07      2.95    27.61
-vit_mlp_l5_s70               cusparse   PASS                   3.81e-06     49.76     6.55
-vit_mlp_l5_s70               naive      PASS                   1.72e-05     10.86    30.03
-vit_qk_l5_s90                cusparse   PASS                   1.19e-07     17.77     0.51
-vit_qk_l5_s90                naive      PASS                   1.79e-07      1.20     7.54
-vit_mlp_l5_s90               cusparse   PASS                   3.81e-06     19.99     1.81
-vit_mlp_l5_s90               naive      PASS                   9.54e-06      2.44    14.83
-vit_qk_l11_s50               cusparse   PASS                   2.24e-07     41.24     5.49
-vit_qk_l11_s50               naive      PASS                   5.96e-07      5.53    40.94
-vit_mlp_l11_s50              cusparse   PASS                   7.63e-06    111.02     8.16
-vit_mlp_l11_s50              naive      PASS                   7.63e-05     28.73    31.53
-vit_qk_l11_s70               cusparse   PASS                   1.79e-07     25.51     3.20
-vit_qk_l11_s70               naive      PASS                   3.28e-07      2.78    29.33
-vit_mlp_l11_s70              cusparse   PASS                   7.63e-06     46.78     6.97
-vit_mlp_l11_s70              naive      PASS                   6.48e-05     11.78    27.68
-vit_qk_l11_s90               cusparse   PASS                   8.94e-08     17.22     0.53
-vit_qk_l11_s90               naive      PASS                   1.49e-07      1.20     7.56
-vit_mlp_l11_s90              cusparse   PASS                   3.81e-06     18.85     1.92
-vit_mlp_l11_s90              naive      PASS                   2.10e-05      2.53    14.30
+vit_qk_l0_s50                cusparse   PASS                   2.38e-06     42.96     5.27
+vit_qk_l0_s50                naive      PASS                   4.77e-06      9.01    25.15
+vit_mlp_l0_s50               cusparse   MISSING                       —         —        —
+vit_mlp_l0_s50               naive      PASS                   3.81e-06   1127.04     3.22
+vit_qk_l0_s70                cusparse   PASS                   2.38e-06     27.81     2.93
+vit_qk_l0_s70                naive      PASS                   3.81e-06      4.53    18.00
+vit_mlp_l0_s70               cusparse   PASS                   1.43e-06    213.16     6.12
+vit_mlp_l0_s70               naive      PASS                   2.86e-06    396.55     3.29
+vit_qk_l0_s90                cusparse   PASS                   1.19e-06     20.53     0.44
+vit_qk_l0_s90                naive      PASS                   1.91e-06      1.74     5.21
+vit_mlp_l0_s90               cusparse   PASS                   9.54e-07     36.41     3.98
+vit_mlp_l0_s90               naive      PASS                   1.67e-06     37.53     3.86
+vit_qk_l5_s50                cusparse   PASS                   4.77e-07     42.34     5.35
+vit_qk_l5_s50                naive      PASS                   7.75e-07      7.66    29.56
+vit_mlp_l5_s50               cusparse   MISSING                       —         —        —
+vit_mlp_l5_s50               naive      PASS                   1.24e-05    629.03     5.76
+vit_qk_l5_s70                cusparse   PASS                   2.98e-07     29.25     2.79
+vit_qk_l5_s70                naive      PASS                   4.77e-07      3.61    22.56
+vit_mlp_l5_s70               cusparse   PASS                   5.72e-06    212.43     6.14
+vit_mlp_l5_s70               naive      PASS                   1.24e-05    256.53     5.09
+vit_qk_l5_s90                cusparse   PASS                   1.49e-07     20.96     0.43
+vit_qk_l5_s90                naive      PASS                   1.79e-07      1.42     6.38
+vit_mlp_l5_s90               cusparse   PASS                   5.72e-06     36.26     4.00
+vit_mlp_l5_s90               naive      PASS                   1.05e-05     27.60     5.25
+vit_qk_l11_s50               cusparse   PASS                   3.28e-07     43.25     5.24
+vit_qk_l11_s50               naive      PASS                   5.36e-07      7.05    32.11
+vit_mlp_l11_s50              cusparse   MISSING                       —         —        —
+vit_mlp_l11_s50              naive      PASS                   5.25e-06    488.33     7.42
+vit_qk_l11_s70               cusparse   PASS                   2.38e-07     28.23     2.89
+vit_qk_l11_s70               naive      PASS                   4.17e-07      3.36    24.25
+vit_mlp_l11_s70              cusparse   PASS                   1.91e-06    208.20     6.27
+vit_mlp_l11_s70              naive      PASS                   2.38e-06    167.65     7.78
+vit_qk_l11_s90               cusparse   PASS                   1.19e-07     21.13     0.43
+vit_qk_l11_s90               naive      PASS                   1.79e-07      1.39     6.51
+vit_mlp_l11_s90              cusparse   PASS                   9.54e-07     33.66     4.31
+vit_mlp_l11_s90              naive      PASS                   1.19e-06     17.74     8.17
 tllm_qo_l0_s50               cusparse   MISSING                       —         —        —
-tllm_qo_l0_s50               naive      PASS                   1.37e-06    575.91     7.46
+tllm_qo_l0_s50               naive      PASS                   1.19e-06    552.37     7.78
 tllm_dg_l0_s50               cusparse   MISSING                       —         —        —
-tllm_dg_l0_s50               naive      PASS                   3.28e-07   2767.92     4.27
-tllm_qo_l0_s70               cusparse   PASS                   2.98e-07    206.88     7.47
-tllm_qo_l0_s70               naive      PASS                   1.07e-06    142.70    10.83
+tllm_dg_l0_s50               naive      PASS                   2.98e-07   3206.62     3.68
+tllm_qo_l0_s70               cusparse   PASS                   3.58e-07    194.70     7.94
+tllm_qo_l0_s70               naive      PASS                   1.19e-06    128.72    12.01
 tllm_dg_l0_s70               cusparse   MISSING                       —         —        —
-tllm_dg_l0_s70               naive      PASS                   1.79e-07    923.35     4.60
-tllm_qo_l0_s90               cusparse   PASS                   2.38e-07     35.20     4.88
-tllm_qo_l0_s90               naive      PASS                   4.77e-07     19.03     9.03
-tllm_dg_l0_s90               cusparse   PASS                   4.47e-08     75.67     6.24
-tllm_dg_l0_s90               naive      PASS                   5.96e-08     94.01     5.03
+tllm_dg_l0_s70               naive      PASS                   1.79e-07   1099.43     3.87
+tllm_qo_l0_s90               cusparse   PASS                   2.38e-07     36.65     4.69
+tllm_qo_l0_s90               naive      PASS                   1.07e-06     17.66     9.73
+tllm_dg_l0_s90               cusparse   PASS                   4.47e-08     79.26     5.96
+tllm_dg_l0_s90               naive      PASS                   6.71e-08    120.09     3.93
 tllm_qo_l10_s50              cusparse   MISSING                       —         —        —
-tllm_qo_l10_s50              naive      PASS                   2.68e-07    784.23     5.48
+tllm_qo_l10_s50              naive      PASS                   2.38e-07    869.45     4.94
 tllm_dg_l10_s50              cusparse   MISSING                       —         —        —
-tllm_dg_l10_s50              naive      PASS                   2.09e-07   2836.46     4.16
-tllm_qo_l10_s70              cusparse   PASS                   8.94e-08    234.42     6.60
-tllm_qo_l10_s70              naive      PASS                   2.38e-07    241.05     6.41
+tllm_dg_l10_s50              naive      PASS                   2.53e-07   3225.60     3.66
+tllm_qo_l10_s70              cusparse   PASS                   5.96e-08    219.63     7.04
+tllm_qo_l10_s70              naive      PASS                   2.09e-07    254.77     6.07
 tllm_dg_l10_s70              cusparse   MISSING                       —         —        —
-tllm_dg_l10_s70              naive      PASS                   1.04e-07    960.43     4.43
-tllm_qo_l10_s90              cusparse   PASS                   2.98e-08     36.80     4.67
-tllm_qo_l10_s90              naive      PASS                   8.94e-08     20.79     8.26
-tllm_dg_l10_s90              cusparse   PASS                   1.49e-08     76.42     6.18
-tllm_dg_l10_s90              naive      PASS                   2.98e-08     98.26     4.81
+tllm_dg_l10_s70              naive      PASS                   1.04e-07   1100.67     3.86
+tllm_qo_l10_s90              cusparse   PASS                   2.98e-08     39.15     4.39
+tllm_qo_l10_s90              naive      PASS                   2.98e-08     23.01     7.47
+tllm_dg_l10_s90              cusparse   PASS                   1.49e-08     80.72     5.85
+tllm_dg_l10_s90              naive      PASS                   1.49e-08    122.57     3.85
 tllm_qo_l21_s50              cusparse   MISSING                       —         —        —
-tllm_qo_l21_s50              naive      PASS                   6.56e-07    737.09     5.83
+tllm_qo_l21_s50              naive      PASS                   7.75e-07    786.35     5.46
 tllm_dg_l21_s50              cusparse   MISSING                       —         —        —
-tllm_dg_l21_s50              naive      PASS                   4.77e-07   2820.37     4.19
-tllm_qo_l21_s70              cusparse   PASS                   1.19e-07    242.29     6.38
-tllm_qo_l21_s70              naive      PASS                   4.77e-07    240.04     6.44
+tllm_dg_l21_s50              naive      PASS                   1.13e-06   3260.69     3.62
+tllm_qo_l21_s70              cusparse   PASS                   1.19e-07    228.12     6.78
+tllm_qo_l21_s70              naive      PASS                   6.56e-07    259.42     5.96
 tllm_dg_l21_s70              cusparse   MISSING                       —         —        —
-tllm_dg_l21_s70              naive      PASS                   4.17e-07    978.88     4.34
-tllm_qo_l21_s90              cusparse   PASS                   5.96e-08     42.45     4.05
-tllm_qo_l21_s90              naive      PASS                   3.58e-07     25.07     6.85
-tllm_dg_l21_s90              cusparse   PASS                   8.94e-08     82.49     5.73
-tllm_dg_l21_s90              naive      PASS                   3.58e-07    102.08     4.63
-gpt2_attn_l0_s50             cusparse   PASS                   3.81e-06     91.01     7.47
-gpt2_attn_l0_s50             naive      PASS                   6.20e-06     35.29    19.25
-gpt2_mlp_l0_s50              cusparse   PASS                   3.81e-06    111.89     8.10
-gpt2_mlp_l0_s50              naive      PASS                   2.29e-05     25.88    35.00
-gpt2_attn_l0_s70             cusparse   PASS                   2.86e-06     41.50     5.89
-gpt2_attn_l0_s70             naive      PASS                   4.77e-06      9.08    26.95
-gpt2_mlp_l0_s70              cusparse   PASS                   2.86e-06     49.00     6.66
-gpt2_mlp_l0_s70              naive      PASS                   1.53e-05     11.11    29.36
-gpt2_attn_l0_s90             cusparse   PASS                   1.91e-06     18.00     1.51
-gpt2_attn_l0_s90             naive      PASS                   1.91e-06      1.85    14.70
-gpt2_mlp_l0_s90              cusparse   PASS                   3.81e-06     19.29     1.88
-gpt2_mlp_l0_s90              naive      PASS                   9.54e-06      3.13    11.58
-gpt2_attn_l5_s50             cusparse   PASS                   1.43e-06     87.74     7.74
-gpt2_attn_l5_s50             naive      PASS                   3.81e-06     31.65    21.47
-gpt2_mlp_l5_s50              cusparse   PASS                   3.81e-06    113.28     8.00
-gpt2_mlp_l5_s50              naive      PASS                   5.34e-05     26.96    33.61
-gpt2_attn_l5_s70             cusparse   PASS                   1.43e-06     39.64     6.17
-gpt2_attn_l5_s70             naive      PASS                   3.81e-06     12.46    19.63
-gpt2_mlp_l5_s70              cusparse   PASS                   4.77e-06     49.02     6.65
-gpt2_mlp_l5_s70              naive      PASS                   2.29e-05     13.64    23.91
-gpt2_attn_l5_s90             cusparse   PASS                   4.77e-07     17.91     1.52
-gpt2_attn_l5_s90             naive      PASS                   9.54e-07      2.17    12.50
-gpt2_mlp_l5_s90              cusparse   PASS                   1.91e-06     18.87     1.92
-gpt2_mlp_l5_s90              naive      PASS                   2.10e-05      4.16     8.70
-gpt2_attn_l11_s50            cusparse   PASS                   3.81e-06     87.87     7.73
-gpt2_attn_l11_s50            naive      PASS                   1.14e-05     39.57    17.17
-gpt2_mlp_l11_s50             cusparse   PASS                   1.53e-05    113.94     7.95
-gpt2_mlp_l11_s50             naive      PASS                   1.14e-04     28.55    31.74
-gpt2_attn_l11_s70            cusparse   PASS                   2.86e-06     39.76     6.15
-gpt2_attn_l11_s70            naive      PASS                   8.58e-06     14.42    16.96
-gpt2_mlp_l11_s70             cusparse   PASS                   7.63e-06     49.78     6.55
-gpt2_mlp_l11_s70             naive      PASS                   6.87e-05     12.61    25.86
-gpt2_attn_l11_s90            cusparse   PASS                   2.86e-06     17.60     1.54
-gpt2_attn_l11_s90            naive      PASS                   1.91e-06      2.25    12.09
-gpt2_mlp_l11_s90             cusparse   PASS                   7.63e-06     19.97     1.81
-gpt2_mlp_l11_s90             naive      PASS                   6.10e-05      3.20    11.32
+tllm_dg_l21_s70              naive      PASS                   3.58e-07   1128.25     3.77
+tllm_qo_l21_s90              cusparse   PASS                   5.96e-08     44.76     3.84
+tllm_qo_l21_s90              naive      PASS                   2.38e-07     27.86     6.17
+tllm_dg_l21_s90              cusparse   PASS                   1.19e-07     85.21     5.54
+tllm_dg_l21_s90              naive      PASS                   1.79e-07    126.12     3.75
+gpt2_attn_l0_s50             cusparse   PASS                   4.77e-06     87.67     7.75
+gpt2_attn_l0_s50             naive      PASS                   5.72e-06     27.39    24.81
+gpt2_mlp_l0_s50              cusparse   MISSING                       —         —        —
+gpt2_mlp_l0_s50              naive      PASS                   5.72e-06   1067.16     3.40
+gpt2_attn_l0_s70             cusparse   PASS                   3.81e-06     43.70     5.60
+gpt2_attn_l0_s70             naive      PASS                   5.72e-06      9.76    25.06
+gpt2_mlp_l0_s70              cusparse   PASS                   2.86e-06    216.06     6.04
+gpt2_mlp_l0_s70              naive      PASS                   5.25e-06    389.65     3.35
+gpt2_attn_l0_s90             cusparse   PASS                   2.86e-06     23.08     1.18
+gpt2_attn_l0_s90             naive      PASS                   3.81e-06      2.28    11.92
+gpt2_mlp_l0_s90              cusparse   PASS                   1.91e-06     38.71     3.75
+gpt2_mlp_l0_s90              naive      PASS                   1.91e-06     39.02     3.72
+gpt2_attn_l5_s50             cusparse   PASS                   2.38e-06     86.90     7.82
+gpt2_attn_l5_s50             naive      PASS                   4.29e-06     25.16    27.00
+gpt2_mlp_l5_s50              cusparse   MISSING                       —         —        —
+gpt2_mlp_l5_s50              naive      PASS                   5.72e-06    920.56     3.94
+gpt2_attn_l5_s70             cusparse   PASS                   9.54e-07     41.80     5.85
+gpt2_attn_l5_s70             naive      PASS                   2.86e-06     10.22    23.94
+gpt2_mlp_l5_s70              cusparse   PASS                   1.91e-06    213.82     6.10
+gpt2_mlp_l5_s70              naive      PASS                   3.81e-06    344.40     3.79
+gpt2_attn_l5_s90             cusparse   PASS                   2.98e-07     22.19     1.22
+gpt2_attn_l5_s90             naive      PASS                   5.96e-07      2.18    12.48
+gpt2_mlp_l5_s90              cusparse   PASS                   9.54e-07     37.81     3.83
+gpt2_mlp_l5_s90              naive      PASS                   1.43e-06     35.08     4.13
+gpt2_attn_l11_s50            cusparse   PASS                   5.25e-06     85.48     7.95
+gpt2_attn_l11_s50            naive      PASS                   1.05e-05     27.87    24.38
+gpt2_mlp_l11_s50             cusparse   MISSING                       —         —        —
+gpt2_mlp_l11_s50             naive      PASS                   1.91e-05   1002.32     3.62
+gpt2_attn_l11_s70            cusparse   PASS                   3.81e-06     41.32     5.92
+gpt2_attn_l11_s70            naive      PASS                   7.63e-06     10.94    22.36
+gpt2_mlp_l11_s70             cusparse   PASS                   9.54e-06    213.16     6.12
+gpt2_mlp_l11_s70             naive      PASS                   1.72e-05    363.89     3.59
+gpt2_attn_l11_s90            cusparse   PASS                   2.86e-06     22.06     1.23
+gpt2_attn_l11_s90            naive      PASS                   2.86e-06      2.38    11.41
+gpt2_mlp_l11_s90             cusparse   PASS                   1.14e-05     39.05     3.71
+gpt2_mlp_l11_s90             naive      PASS                   1.72e-05     39.42     3.68
 ==========================================================================================
 
-Total: 108  PASS: 99  FAIL: 0  MISSING: 9
+Total: 108  PASS: 93  FAIL: 0  MISSING: 15
 
 Correctness CSV → results/real_data_results.csv
 Timing CSV      → results/real_data_timing.csv
@@ -2765,42 +2771,42 @@ Timing CSV      → results/real_data_timing.csv
 === Measuring GFLOPS/W across real layer pairs ===
 Warming up GPU...
 
-POWER  cusparse    vit_qk_l5_s50:  5.47 GFLOPS / 83.36 W = 0.0656 GFLOPS/W
-POWER  naive       vit_qk_l5_s50:  36.76 GFLOPS / 84.17 W = 0.4367 GFLOPS/W
-POWER  cusparse    vit_mlp_l5_s50:  7.96 GFLOPS / 106.50 W = 0.0747 GFLOPS/W
-POWER  naive       vit_mlp_l5_s50:  34.96 GFLOPS / 92.50 W = 0.3779 GFLOPS/W
+POWER  cusparse    vit_qk_l5_s50:  5.02 GFLOPS / 51.82 W = 0.0969 GFLOPS/W
+POWER  naive       vit_qk_l5_s50:  24.71 GFLOPS / 44.31 W = 0.5577 GFLOPS/W
+SKIP  cusparse    vit_mlp_l5_s50 (kernel exited 1)
+POWER  naive       vit_mlp_l5_s50:  5.75 GFLOPS / 69.18 W = 0.0831 GFLOPS/W
 SKIP  cusparse    tllm_qo_l10_s50 (kernel exited 1)
-POWER  naive       tllm_qo_l10_s50:  5.48 GFLOPS / 157.43 W = 0.0348 GFLOPS/W
+POWER  naive       tllm_qo_l10_s50:  4.93 GFLOPS / 83.86 W = 0.0588 GFLOPS/W
 SKIP  cusparse    tllm_dg_l10_s50 (kernel exited 1)
-POWER  naive       tllm_dg_l10_s50:  4.17 GFLOPS / 185.51 W = 0.0225 GFLOPS/W
-POWER  cusparse    gpt2_attn_l5_s50:  7.68 GFLOPS / 113.79 W = 0.0675 GFLOPS/W
-POWER  naive       gpt2_attn_l5_s50:  21.46 GFLOPS / 98.98 W = 0.2168 GFLOPS/W
-POWER  cusparse    gpt2_mlp_l5_s50:  8.02 GFLOPS / 113.95 W = 0.0704 GFLOPS/W
-POWER  naive       gpt2_mlp_l5_s50:  33.55 GFLOPS / 97.59 W = 0.3438 GFLOPS/W
-POWER  cusparse    vit_qk_l5_s70:  3.27 GFLOPS / 89.36 W = 0.0366 GFLOPS/W
-POWER  naive       vit_qk_l5_s70:  27.98 GFLOPS / 84.47 W = 0.3312 GFLOPS/W
-POWER  cusparse    vit_mlp_l5_s70:  6.55 GFLOPS / 91.89 W = 0.0713 GFLOPS/W
-POWER  naive       vit_mlp_l5_s70:  30.18 GFLOPS / 84.69 W = 0.3564 GFLOPS/W
-POWER  cusparse    tllm_qo_l10_s70:  6.61 GFLOPS / 124.92 W = 0.0529 GFLOPS/W
-POWER  naive       tllm_qo_l10_s70:  6.43 GFLOPS / 132.56 W = 0.0485 GFLOPS/W
+POWER  naive       tllm_dg_l10_s50:  3.66 GFLOPS / 93.87 W = 0.0390 GFLOPS/W
+POWER  cusparse    gpt2_attn_l5_s50:  7.72 GFLOPS / 65.02 W = 0.1187 GFLOPS/W
+POWER  naive       gpt2_attn_l5_s50:  25.11 GFLOPS / 52.47 W = 0.4786 GFLOPS/W
+SKIP  cusparse    gpt2_mlp_l5_s50 (kernel exited 1)
+POWER  naive       gpt2_mlp_l5_s50:  3.93 GFLOPS / 76.46 W = 0.0514 GFLOPS/W
+POWER  cusparse    vit_qk_l5_s70:  2.55 GFLOPS / 48.29 W = 0.0528 GFLOPS/W
+POWER  naive       vit_qk_l5_s70:  22.50 GFLOPS / 44.66 W = 0.5038 GFLOPS/W
+POWER  cusparse    vit_mlp_l5_s70:  6.12 GFLOPS / 72.23 W = 0.0847 GFLOPS/W
+POWER  naive       vit_mlp_l5_s70:  5.11 GFLOPS / 61.05 W = 0.0837 GFLOPS/W
+POWER  cusparse    tllm_qo_l10_s70:  4.67 GFLOPS / 77.35 W = 0.0604 GFLOPS/W
+POWER  naive       tllm_qo_l10_s70:  6.02 GFLOPS / 67.71 W = 0.0889 GFLOPS/W
 SKIP  cusparse    tllm_dg_l10_s70 (kernel exited 1)
-POWER  naive       tllm_dg_l10_s70:  4.42 GFLOPS / 163.71 W = 0.0270 GFLOPS/W
-POWER  cusparse    gpt2_attn_l5_s70:  6.21 GFLOPS / 105.25 W = 0.0590 GFLOPS/W
-POWER  naive       gpt2_attn_l5_s70:  19.63 GFLOPS / 89.13 W = 0.2202 GFLOPS/W
-POWER  cusparse    gpt2_mlp_l5_s70:  6.71 GFLOPS / 95.27 W = 0.0704 GFLOPS/W
-POWER  naive       gpt2_mlp_l5_s70:  23.89 GFLOPS / 89.40 W = 0.2672 GFLOPS/W
-POWER  cusparse    vit_qk_l5_s90:  0.55 GFLOPS / 86.96 W = 0.0063 GFLOPS/W
-POWER  naive       vit_qk_l5_s90:  7.56 GFLOPS / 82.36 W = 0.0918 GFLOPS/W
-POWER  cusparse    vit_mlp_l5_s90:  1.84 GFLOPS / 83.16 W = 0.0221 GFLOPS/W
-POWER  naive       vit_mlp_l5_s90:  14.91 GFLOPS / 81.94 W = 0.1820 GFLOPS/W
-POWER  cusparse    tllm_qo_l10_s90:  4.61 GFLOPS / 86.61 W = 0.0532 GFLOPS/W
-POWER  naive       tllm_qo_l10_s90:  8.26 GFLOPS / 83.93 W = 0.0984 GFLOPS/W
+POWER  naive       tllm_dg_l10_s70:  3.86 GFLOPS / 84.33 W = 0.0458 GFLOPS/W
+POWER  cusparse    gpt2_attn_l5_s70:  5.42 GFLOPS / 52.27 W = 0.1037 GFLOPS/W
+POWER  naive       gpt2_attn_l5_s70:  18.57 GFLOPS / 45.73 W = 0.4061 GFLOPS/W
+POWER  cusparse    gpt2_mlp_l5_s70:  6.03 GFLOPS / 66.41 W = 0.0908 GFLOPS/W
+POWER  naive       gpt2_mlp_l5_s70:  3.77 GFLOPS / 60.71 W = 0.0621 GFLOPS/W
+POWER  cusparse    vit_qk_l5_s90:  0.43 GFLOPS / 44.14 W = 0.0097 GFLOPS/W
+POWER  naive       vit_qk_l5_s90:  6.56 GFLOPS / 43.73 W = 0.1500 GFLOPS/W
+POWER  cusparse    vit_mlp_l5_s90:  4.03 GFLOPS / 47.40 W = 0.0850 GFLOPS/W
+POWER  naive       vit_mlp_l5_s90:  4.88 GFLOPS / 46.60 W = 0.1047 GFLOPS/W
+POWER  cusparse    tllm_qo_l10_s90:  3.99 GFLOPS / 49.47 W = 0.0807 GFLOPS/W
+POWER  naive       tllm_qo_l10_s90:  7.45 GFLOPS / 46.87 W = 0.1590 GFLOPS/W
 SKIP  cusparse    tllm_dg_l10_s90 (kernel exited 1)
-POWER  naive       tllm_dg_l10_s90:  4.81 GFLOPS / 100.65 W = 0.0478 GFLOPS/W
-POWER  cusparse    gpt2_attn_l5_s90:  1.45 GFLOPS / 86.31 W = 0.0168 GFLOPS/W
-POWER  naive       gpt2_attn_l5_s90:  12.48 GFLOPS / 80.57 W = 0.1549 GFLOPS/W
-POWER  cusparse    gpt2_mlp_l5_s90:  1.93 GFLOPS / 80.84 W = 0.0239 GFLOPS/W
-POWER  naive       gpt2_mlp_l5_s90:  8.68 GFLOPS / 81.34 W = 0.1067 GFLOPS/W
+POWER  naive       tllm_dg_l10_s90:  3.85 GFLOPS / 56.52 W = 0.0681 GFLOPS/W
+POWER  cusparse    gpt2_attn_l5_s90:  1.20 GFLOPS / 42.84 W = 0.0280 GFLOPS/W
+POWER  naive       gpt2_attn_l5_s90:  11.68 GFLOPS / 38.18 W = 0.3059 GFLOPS/W
+POWER  cusparse    gpt2_mlp_l5_s90:  3.47 GFLOPS / 45.44 W = 0.0764 GFLOPS/W
+POWER  naive       gpt2_mlp_l5_s90:  4.04 GFLOPS / 45.22 W = 0.0893 GFLOPS/W
 
 Results written to results/power_efficiency.csv
 
@@ -2812,7 +2818,8 @@ Results written to gpu/results/:
   ✓  results/crossover_results.csv  (44 data rows)
   ✓  results/real_data_results.csv  (108 data rows)
   ✓  results/real_data_timing.csv  (108 data rows)
-  ✓  results/power_efficiency.csv  (32 data rows)
+  ✓  results/power_efficiency.csv  (30 data rows)
+  ✓  results/pruned_eval.csv  (10 data rows)
 
-Finished: Sun Apr 26 15:30:07 PDT 2026
-Job wall time: 20m 51s
+Finished: Sun Apr 26 20:54:24 PDT 2026
+Job wall time: 26m 38s
