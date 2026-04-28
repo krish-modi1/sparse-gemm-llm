@@ -121,6 +121,7 @@ fig.suptitle("Runtime vs. Real Transformer Layer Matrix Size — NVIDIA A40",
 fig.text(0.5, -0.03, OVF_NOTE, ha="center", fontsize=8, color="#555555",
          style="italic")
 plt.savefig("plots/fig1_runtime_vs_size.pdf", bbox_inches="tight")
+plt.savefig("plots/fig1_runtime_vs_size.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig1_runtime_vs_size.pdf")
 
@@ -154,6 +155,7 @@ fig.suptitle("Throughput vs. Sparsity — Averaged Across Sampled Layers",
 fig.text(0.5, -0.02, OVF_NOTE, ha="center", fontsize=8, color="#555555",
          style="italic")
 plt.savefig("plots/fig2_gflops_vs_sparsity.pdf", bbox_inches="tight")
+plt.savefig("plots/fig2_gflops_vs_sparsity.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig2_gflops_vs_sparsity.pdf")
 
@@ -235,6 +237,7 @@ fig.suptitle("Speedup Heatmap: cuSPARSE / Naive Runtime\n"
 fig.text(0.5, -0.02, OVF_NOTE, ha="center", fontsize=8, color="#555555",
          style="italic")
 plt.savefig("plots/fig3_heatmap_speedup.pdf", bbox_inches="tight")
+plt.savefig("plots/fig3_heatmap_speedup.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig3_heatmap_speedup.pdf")
 
@@ -268,6 +271,7 @@ fig.suptitle("Energy Efficiency vs. Sparsity — Real Pruned Transformer Layers"
 fig.text(0.5, -0.02, OVF_NOTE, ha="center", fontsize=8, color="#555555",
          style="italic")
 plt.savefig("plots/fig4_energy_efficiency.pdf", bbox_inches="tight")
+plt.savefig("plots/fig4_energy_efficiency.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig4_energy_efficiency.pdf")
 
@@ -318,6 +322,7 @@ fig.suptitle("Crossover Analysis: cuSPARSE vs. Naive — Synthetic N×N Square M
              fontsize=12, fontweight="bold")
 fig.text(0.5, -0.02, OOM_NOTE, ha="center", fontsize=8, color="#555555", style="italic")
 plt.savefig("plots/fig5_crossover_analysis.pdf", bbox_inches="tight")
+plt.savefig("plots/fig5_crossover_analysis.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig5_crossover_analysis.pdf")
 
@@ -354,6 +359,7 @@ for ax, model in zip(axes, EVAL_MODELS):
 fig.suptitle("Post-Pruning Perplexity Degradation — Wanda on WikiText-2 Test Split",
              fontsize=12, fontweight="bold")
 plt.savefig("plots/fig6_perplexity_degradation.pdf", bbox_inches="tight")
+plt.savefig("plots/fig6_perplexity_degradation.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig6_perplexity_degradation.pdf")
 
