@@ -1,9 +1,11 @@
 /*
- * dense_kernel.cu — Naive Dense GEMM baseline (no sparsity exploitation)
+ * dense_kernel.cu — Non-tiled Dense GEMM baseline (no sparsity exploitation)
  *
- * Takes the same CSR inputs as naive_kernel and cuSPARSE, converts both
- * matrices to full dense format on GPU, then runs a standard tiled dense GEMM
- * that visits every element including zeros.
+ * Takes the same CSR inputs as warp_row_kernel and cuSPARSE, converts both
+ * matrices to full dense format on GPU, then runs a non-tiled dense GEMM
+ * that visits every element including zeros. No shared memory tiling —
+ * matches the same no-smem baseline level as warp_row_kernel and cuSPARSE
+ * for an apples-to-apples algorithmic comparison.
  *
  * GFLOPS is reported as 2 * rows_A * K * cols_B (full dense FLOPs, not
  * scaled by nnz). This lets you directly compare the cost of dense vs sparse
@@ -53,10 +55,11 @@ __global__ void csr_to_dense(
         dense[(int64_t)row * cols + indices[p]] = values[p];
 }
 
-// ─── Standard 16×16 tiled dense GEMM ─────────────────────────────────────────
-// No sparsity awareness. Every element — including zeros — is loaded and
-// multiplied. This is the textbook naive CUDA GEMM used as a dense baseline.
-#define TILE 16
+// ─── Non-tiled dense GEMM ────────────────────────────────────────────────────
+// No sparsity awareness, no shared memory tiling. Every element — including
+// zeros — is loaded and multiplied directly from global memory. Matches the
+// same baseline optimization level as warp_row_kernel (no smem reuse).
+#define BLOCK_DIM 16
 
 __global__ void dense_gemm(
     const float* __restrict__ A,   // rows_A × K, row-major
@@ -64,30 +67,16 @@ __global__ void dense_gemm(
     float* __restrict__       C,   // rows_A × cols_B, row-major
     int rows_A, int K, int cols_B)
 {
-    __shared__ float sA[TILE][TILE];
-    __shared__ float sB[TILE][TILE];
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
 
-    int row = blockIdx.y * TILE + threadIdx.y;
-    int col = blockIdx.x * TILE + threadIdx.x;
+    if (row >= rows_A || col >= cols_B) return;
+
     float acc = 0.0f;
+    for (int k = 0; k < K; ++k)
+        acc += A[(int64_t)row * K + k] * B[(int64_t)k * cols_B + col];
 
-    for (int t = 0; t < (K + TILE - 1) / TILE; ++t) {
-        int aCol = t * TILE + threadIdx.x;
-        int bRow = t * TILE + threadIdx.y;
-
-        sA[threadIdx.y][threadIdx.x] =
-            (row < rows_A && aCol < K) ? A[(int64_t)row * K + aCol] : 0.0f;
-        sB[threadIdx.y][threadIdx.x] =
-            (bRow < K && col < cols_B) ? B[(int64_t)bRow * cols_B + col] : 0.0f;
-
-        __syncthreads();
-        for (int k = 0; k < TILE; ++k)
-            acc += sA[threadIdx.y][k] * sB[k][threadIdx.x];
-        __syncthreads();
-    }
-
-    if (row < rows_A && col < cols_B)
-        C[(int64_t)row * cols_B + col] = acc;
+    C[(int64_t)row * cols_B + col] = acc;
 }
 
 // ─── Dense host array → CsrHost (for save_csr_npz reuse) ────────────────────
@@ -188,8 +177,8 @@ int main(int argc, char** argv) {
     cudaEvent_t t0, t1;
     cudaEventCreate(&t0); cudaEventCreate(&t1);
 
-    dim3 block(TILE, TILE);
-    dim3 grid((hB.cols + TILE-1)/TILE, (hA.rows + TILE-1)/TILE);
+    dim3 block(BLOCK_DIM, BLOCK_DIM);
+    dim3 grid((hB.cols + BLOCK_DIM-1)/BLOCK_DIM, (hA.rows + BLOCK_DIM-1)/BLOCK_DIM);
 
     cudaEventRecord(t0);
     dense_gemm<<<grid, block>>>(d_A, d_B, d_C, hA.rows, hA.cols, hB.cols);

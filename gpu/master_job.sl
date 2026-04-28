@@ -60,7 +60,7 @@ echo ""
 
 # ════════════════════════════════════════════════════════════════════════════════
 # PHASE 2 — Crossover analysis  (N=1024..6144 step 512, four sparsity levels)
-# Justifies cuSPARSE limitations and motivates naive kernel for high-sparsity real data.
+# Justifies cuSPARSE limitations and motivates warp_row kernel for high-sparsity real data.
 # Outputs: results/crossover_results.csv
 # ════════════════════════════════════════════════════════════════════════════════
 echo "╔══════════════════════════════════════════╗"
@@ -95,7 +95,7 @@ PYEOF
 echo ""
 
 echo "=== Running crossover benchmark ==="
-echo "sparsity_pct,density,N,cusparse_ms,naive_ms,dense_ms,winner,cusparse_status" \
+echo "sparsity_pct,density,N,cusparse_ms,warp_row_ms,dense_ms,winner,cusparse_status" \
     > results/crossover_results.csv
 
 for STAG in s90 s95 s99 s999; do
@@ -108,18 +108,18 @@ for STAG in s90 s95 s99 s999; do
 
     echo ""
     echo "--- sparsity ${SPCT}% (density ${DENS}) ---"
-    printf "  %-6s  %-20s  %-20s  %-20s  %s\n" "N" "cuSPARSE (ms)" "naive (ms)" "dense (ms)" "winner"
+    printf "  %-6s  %-20s  %-20s  %-20s  %s\n" "N" "cuSPARSE (ms)" "warp_row (ms)" "dense (ms)" "winner"
 
     for N in $(seq 1024 512 6144); do
         MAT="data/crossover/bnd_${N}_${STAG}.npz"
-        NAIVE_LOG="results/crossover/naive_${N}_${STAG}.log"
+        WARP_ROW_LOG="results/crossover/warp_row_${N}_${STAG}.log"
         CSP_LOG="results/crossover/cusparse_${N}_${STAG}.log"
         DENSE_LOG="results/crossover/dense_${N}_${STAG}.log"
 
-        # naive (uses dense scratch; guard in kernel kills job if >512 MB)
-        ./naive_kernel "$MAT" "$MAT" "results/crossover/naive_${N}_${STAG}_out.npz" \
-            > "$NAIVE_LOG" 2>&1 || true
-        NAIVE_MS=$(grep -oP 'kernel=\K[\d.e+\-]+(?=ms)' "$NAIVE_LOG" | head -1 || echo "")
+        # warp_row (uses dense scratch; guard in kernel kills job if >512 MB)
+        ./warp_row_kernel "$MAT" "$MAT" "results/crossover/warp_row_${N}_${STAG}_out.npz" \
+            > "$WARP_ROW_LOG" 2>&1 || true
+        WARP_ROW_MS=$(grep -oP 'kernel=\K[\d.e+\-]+(?=ms)' "$WARP_ROW_LOG" | head -1 || echo "")
 
         # cuSPARSE ALG1 (DEFAULT — avoids ALG3 int32 overflow)
         ./gpu_baseline "$MAT" "$MAT" "results/crossover/cusparse_${N}_${STAG}_out.npz" \
@@ -143,19 +143,19 @@ for STAG in s90 s95 s99 s999; do
         fi
 
         # 3-way winner: lowest ms among available timings
-        WINNER=$(awk -v csp="${CSP_MS:-}" -v nv="${NAIVE_MS:-}" -v dn="${DENSE_MS:-}" '
+        WINNER=$(awk -v csp="${CSP_MS:-}" -v nv="${WARP_ROW_MS:-}" -v dn="${DENSE_MS:-}" '
         BEGIN {
             best = 1e18; winner = "unknown"
-            if (nv  != "" && nv+0  < best) { best = nv+0;  winner = "naive"    }
+            if (nv  != "" && nv+0  < best) { best = nv+0;  winner = "warp_row"    }
             if (csp != "" && csp+0 < best) { best = csp+0; winner = "cusparse" }
             if (dn  != "" && dn+0  < best) { best = dn+0;  winner = "dense"    }
             print winner
         }')
 
         printf "  %-6d  %-20s  %-20s  %-20s  %s\n" \
-            "$N" "${CSP_MS:-OOM}ms" "${NAIVE_MS:-ERR}ms" "${DENSE_MS:-ERR}ms" "$WINNER"
+            "$N" "${CSP_MS:-OOM}ms" "${WARP_ROW_MS:-ERR}ms" "${DENSE_MS:-ERR}ms" "$WINNER"
 
-        echo "${SPCT},${DENS},${N},${CSP_MS},${NAIVE_MS},${DENSE_MS},${WINNER},${CSP_STATUS}" \
+        echo "${SPCT},${DENS},${N},${CSP_MS},${WARP_ROW_MS},${DENSE_MS},${WINNER},${CSP_STATUS}" \
             >> results/crossover_results.csv
     done
 done
@@ -204,8 +204,8 @@ echo ""
 # ════════════════════════════════════════════════════════════════════════════════
 # PHASE 4 — Real data kernel comparison (162 invocations: 54 pairs × 3 kernels)
 #   cusparse  — cuSPARSE SpGEMM (library, exploits sparsity)
-#   naive     — warp-per-row SpGEMM (custom, exploits sparsity)
-#   dense     — tiled dense GEMM  (no sparsity exploitation, full M×K×N FLOPs)
+#   warp_row     — warp-per-row SpGEMM (custom, exploits sparsity)
+#   dense     — non-tiled dense GEMM (no sparsity exploitation, full M×K×N FLOPs)
 # Outputs: results/real_data_results.csv  results/real_data_timing.csv
 # ════════════════════════════════════════════════════════════════════════════════
 echo "╔══════════════════════════════════════════╗"
@@ -219,8 +219,8 @@ rm -f results/vit_*_out.npz  results/vit_*.log \
        results/tllm_*_out.npz results/tllm_*.log \
        results/gpt2_*_out.npz results/gpt2_*.log
 
-echo "=== Preparing layer-pair references (cusparse + naive + dense) ==="
-python3 run_real_data.py --prepare --kernel cusparse naive dense
+echo "=== Preparing layer-pair references (cusparse + warp_row + dense) ==="
+python3 run_real_data.py --prepare --kernel cusparse warp_row dense
 echo ""
 
 echo "=== Running real data GPU tests (162 invocations: 54 pairs × 3 kernels) ==="
@@ -228,7 +228,7 @@ bash results/run_real_tests.sh
 echo ""
 
 echo "=== Real data correctness + timing check ==="
-python3 run_real_data.py --check --kernel cusparse naive dense
+python3 run_real_data.py --check --kernel cusparse warp_row dense
 echo ""
 
 # ════════════════════════════════════════════════════════════════════════════════

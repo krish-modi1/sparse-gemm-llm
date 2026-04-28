@@ -35,7 +35,7 @@ static void stage_done(const char* extra = "") {
 // AtomicAdd is intentional — it serializes same-column writes and is
 // the SIMD overhead we are measuring for the report.
 
-__global__ void naive_spgemm_pass1(
+__global__ void warp_row_spgemm_pass1(
     const int*   A_indptr,
     const int*   A_indices,
     const float* A_values,
@@ -89,7 +89,7 @@ __global__ void naive_spgemm_pass1(
 // ─── Pass 2: write CSR output ────────────────────────────────────────────────
 // Same warp/row structure. Uses C_indptr to write values+indices directly.
 
-__global__ void naive_spgemm_pass2(
+__global__ void warp_row_spgemm_pass2(
     const int*   A_indptr,
     const int*   A_indices,
     const float* A_values,
@@ -131,7 +131,7 @@ __global__ void naive_spgemm_pass2(
     __syncwarp();
 
     // Warp-serial write: lane 0 scans all cols and writes, lanes 1-31 idle.
-    // Deliberately simple and unoptimized for the naive kernel.
+    // Deliberately simple and unoptimized.
     int out_base = C_indptr[warp_id];
     if (lane == 0) {
         int idx = out_base;
@@ -147,7 +147,7 @@ __global__ void naive_spgemm_pass2(
 
 // ─── Host driver ─────────────────────────────────────────────────────────────
 
-static void naive_spgemm(const CsrDevice& A, const CsrDevice& B, CsrDevice& C) {
+static void warp_row_spgemm(const CsrDevice& A, const CsrDevice& B, CsrDevice& C) {
     const int WARPS_PER_BLOCK = 4;
     const int BLOCK_DIM       = WARPS_PER_BLOCK * 32; // 128
 
@@ -165,7 +165,7 @@ static void naive_spgemm(const CsrDevice& A, const CsrDevice& B, CsrDevice& C) {
     CHECK_CUDA(cudaMalloc(&d_nnz_per_row, A.rows * sizeof(int)));
     CHECK_CUDA(cudaMemset(d_nnz_per_row, 0, A.rows * sizeof(int)));
 
-    naive_spgemm_pass1<<<grid, block>>>(
+    warp_row_spgemm_pass1<<<grid, block>>>(
         A.d_indptr, A.d_indices, A.d_values,
         B.d_indptr, B.d_indices,
         A.rows, B.cols,
@@ -208,7 +208,7 @@ static void naive_spgemm(const CsrDevice& A, const CsrDevice& B, CsrDevice& C) {
     CHECK_CUDA(cudaMalloc(&d_C_values,  C_nnz * sizeof(float)));
 
     // ── Pass 2: fill values and indices ─────────────────────────────────────
-    naive_spgemm_pass2<<<grid, block>>>(
+    warp_row_spgemm_pass2<<<grid, block>>>(
         A.d_indptr, A.d_indices, A.d_values,
         B.d_indptr, B.d_indices, B.d_values,
         A.rows, B.cols,
@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
     long long scratch_mb = (long long)hA.rows * hB.cols * sizeof(float) / (1024*1024);
     if (scratch_mb > 512) {
         fprintf(stderr,
-            "\nERROR: naive scratch buffer would be %lld MiB (limit 512 MiB).\n"
+            "\nERROR: warp_row scratch buffer would be %lld MiB (limit 512 MiB).\n"
             "       Use gpu_baseline (cuSPARSE) for matrices this large.\n",
             scratch_mb);
         return 1;
@@ -268,13 +268,13 @@ int main(int argc, char** argv) {
     stage_done("  (driver init included on first run of session)");
 
     // ── Stage 3: Kernel (pass1 + prefix-sum + pass2) ──────────────────────────
-    // NOTE: naive warp-per-row kernel is intentionally slow — atomicAdd
+    // NOTE: warp_row kernel is intentionally slow — atomicAdd
     // serializes same-column writes; this is the SIMD overhead being measured.
-    stage("[3/4] Running naive kernel... ");
+    stage("[3/4] Running warp_row kernel... ");
     cudaEvent_t t0, t1;
     cudaEventCreate(&t0); cudaEventCreate(&t1);
     cudaEventRecord(t0);
-    naive_spgemm(dA, dB, dC);
+    warp_row_spgemm(dA, dB, dC);
     cudaEventRecord(t1);
     cudaEventSynchronize(t1);
     float kernel_ms = 0;

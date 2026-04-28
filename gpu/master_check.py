@@ -43,7 +43,7 @@ CORRECTNESS_TOL = 2e-4
 
 KERNELS = {
     "cusparse": "./gpu_baseline",
-    "naive":    "./naive_kernel",
+    "warp_row": "./warp_row_kernel",
 }
 
 # Labels that require ALG3 (large/dense matrices where ALG1 OOMs)
@@ -151,7 +151,7 @@ def estimate_vram_mb(rows_A, inner, cols_B, sparsity, kernel):
     if kernel == "cusparse":
         work_bytes = mat_bytes * 5   # cuSPARSE work buffers: empirically up to 5× input
     else:
-        work_bytes = rows_A * cols_B * 4  # naive dense scratch: rows × cols_B × float
+        work_bytes = rows_A * cols_B * 4  # warp_row dense scratch: rows × cols_B × float
     return int((mat_bytes + work_bytes) / (1024 * 1024)) + 128
 
 
@@ -369,8 +369,8 @@ def main():
     parser.add_argument("--check",    action="store_true")
     parser.add_argument("--commands", action="store_true")
     parser.add_argument("--tier",   nargs="+", type=int, choices=[0,1,2,3], default=[0,1])
-    parser.add_argument("--kernel", nargs="+", choices=["cusparse","naive"],
-                        default=["cusparse","naive"])
+    parser.add_argument("--kernel", nargs="+", choices=["cusparse","warp_row"],
+                        default=["cusparse","warp_row"])
     parser.add_argument("--tol",    type=float, default=CORRECTNESS_TOL)
     args = parser.parse_args()
 

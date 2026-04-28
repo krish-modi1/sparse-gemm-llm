@@ -7,7 +7,7 @@ SRCS_COMMON := csr_io.cpp
 
 .PHONY: all clean
 
-all: env_check gpu_baseline naive_kernel dense_kernel
+all: env_check gpu_baseline warp_row_kernel dense_kernel
 
 env_check: env_check.cu
 	$(NVCC) $(NVCCFLAGS) $^ -o $@ $(LDLIBS)
@@ -19,11 +19,11 @@ gpu_baseline: gpu_baseline.cu $(SRCS_COMMON)
 gpu_baseline_alg3: gpu_baseline.cu $(SRCS_COMMON)
 	$(NVCC) $(NVCCFLAGS) -DUSE_ALG3 $^ -o $@ $(LDLIBS)
 
-naive_kernel: naive_kernel.cu $(SRCS_COMMON)
+warp_row_kernel: warp_row_kernel.cu $(SRCS_COMMON)
 	$(NVCC) $(NVCCFLAGS) $^ -o $@ $(LDLIBS)
 
 dense_kernel: dense_kernel.cu $(SRCS_COMMON)
 	$(NVCC) $(NVCCFLAGS) $^ -o $@ $(LDLIBS)
 
 clean:
-	rm -f env_check gpu_baseline gpu_baseline_alg3 naive_kernel dense_kernel
+	rm -f env_check gpu_baseline gpu_baseline_alg3 warp_row_kernel dense_kernel

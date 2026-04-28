@@ -13,11 +13,11 @@
 
 This directory implements the **GPU side** of the EE 451 Sparse-Sparse GEMM comparison:
 - `gpu_baseline` — cuSPARSE SpGEMM (library baseline, CUSPARSE_SPGEMM_DEFAULT / ALG3)
-- `naive_kernel` — row-parallel warp kernel with dense scratch buffer (intentionally simple)
+- `warp_row_kernel` — row-parallel warp kernel with dense scratch buffer (intentionally simple)
 - `csr_io` — shared CSR NPZ reader/writer (used by Persons 3 and 4)
 - `master_check.py` — correctness harness + SLURM-ready run script generator
 
-Person 4's workload-balanced kernel competes against `naive_kernel` as the baseline.
+Person 4's workload-balanced kernel competes against `warp_row_kernel` as the baseline.
 Person 5's pruning pipeline outputs NPZ files that these kernels consume directly.
 
 ---
@@ -28,16 +28,16 @@ Person 5's pruning pipeline outputs NPZ files that these kernels consume directl
 gpu/
 ├── Makefile                build system (sm_86 default; override with CUDA_ARCH=sm_70/80/89)
 ├── slurm_job.sl            complete SLURM job script — build, run all tests, check, power
-├── large_matrix_job.sl     boundary scan: N=1024..6144 × 4 sparsities; cuSPARSE vs naive crossover
+├── large_matrix_job.sl     boundary scan: N=1024..6144 × 4 sparsities; cuSPARSE vs warp_row crossover
 ├── profile_job.sl          SLURM job for Nsight Compute profiling (requires ncu admin perms)
 ├── csr_io.h / csr_io.cpp   Zip64-aware NPZ reader/writer + CUDA upload/download helpers
 ├── env_check.cu            GPU environment smoke test — run first on any new machine
 ├── gpu_baseline.cu         cuSPARSE SpGEMM (9-step call sequence; ALG3 via -DUSE_ALG3)
-├── naive_kernel.cu         row-parallel warp kernel, one warp per output row
+├── warp_row_kernel.cu         row-parallel warp kernel, one warp per output row
 ├── master_check.py         primary harness: --prepare (data gen), --check (validation)
 ├── correctness_check.py    black-box validator for Person 4's kernel
 ├── measure_power.sh        nvidia-smi power sampling during T2 kernel execution
-├── profile_naive.sh        Nsight Compute profiling for naive_kernel
+├── profile_warp_row.sh     Nsight Compute profiling for warp_row_kernel
 ├── profile_cusparse.sh     Nsight Compute profiling for gpu_baseline
 ├── validation_report.md    complete correctness + performance results (this run)
 └── GPU_Implementation_Notes.md  full architecture and design notes
@@ -81,7 +81,7 @@ make all CUDA_ARCH=sm_70
 make gpu_baseline_alg3 CUDA_ARCH=sm_70
 ```
 
-`make all` builds: `env_check`, `gpu_baseline`, `naive_kernel`.
+`make all` builds: `env_check`, `gpu_baseline`, `warp_row_kernel`.
 `gpu_baseline_alg3` is separate — it is `gpu_baseline.cu` compiled with `-DUSE_ALG3`,
 selecting `CUSPARSE_SPGEMM_ALG3` instead of `CUSPARSE_SPGEMM_DEFAULT`. Required for
 TinyLlama (2048×5632) because ALG1 exhausts VRAM on any GPU ≤ 32 GB at 50% density.
@@ -208,7 +208,7 @@ Expected result: 10 rows, no SKIP messages.
 
 ## Confirmed results (CARC A40 job 8366013, 2026-04-25 — final)
 
-### cuSPARSE vs naive — kernel time (ms) and GFLOPS
+### cuSPARSE vs warp_row — kernel time (ms) and GFLOPS
 
 **T2 — 1024×1024 (primary benchmarking scale):**
 
@@ -236,16 +236,16 @@ Expected result: 10 rows, no SKIP messages.
 
 | Kernel | Pattern | Sparsity | GFLOPS/W |
 |---|---|---|---|
-| naive_kernel | uniform | 50% | **0.5017** |
+| warp_row_kernel | uniform | 50% | **0.5017** |
 | gpu_baseline | uniform | 50% | 0.0778 |
-| naive_kernel | powerlaw | 90% | 0.0025 |
+| warp_row_kernel | powerlaw | 90% | 0.0025 |
 | gpu_baseline | powerlaw | 90% | 0.0001 |
 
 GFLOPS formula: `2 × nnz_A × (nnz_B / rows_B) / (kernel_ms × 1e6)`
 
 ### Large matrix boundary scan (A40, job 8366352, 2026-04-25)
 
-N=1024..6144 step 512 at four sparsity levels. Finds where cuSPARSE first beats naive.
+N=1024..6144 step 512 at four sparsity levels. Finds where cuSPARSE first beats warp_row.
 
 | Sparsity | cuSPARSE first wins at | OOM at |
 |---|---|---|
@@ -255,7 +255,7 @@ N=1024..6144 step 512 at four sparsity levels. Finds where cuSPARSE first beats 
 | 99.9% | NEVER | — |
 
 At 99.9% sparsity, cuSPARSE is flat ~15ms regardless of N. Naive at same sparsity: 0.87–4.07ms.
-N=3072 at 99.9%: cuSPARSE 16ms vs naive 1.65ms → **9.7× slower**. See `large_matrix_job.out`.
+N=3072 at 99.9%: cuSPARSE 16ms vs warp_row 1.65ms → **9.7× slower**. See `large_matrix_job.out`.
 
 ---
 
@@ -265,7 +265,7 @@ For a quick sanity check on a local GPU. Run from a **standalone terminal**, not
 
 ```bash
 cd gpu/
-make all                                          # builds env_check, gpu_baseline, naive_kernel
+make all                                          # builds env_check, gpu_baseline, warp_row_kernel
 python3 master_check.py --prepare --tier 0        # generates data/T0-*.npz and run script
 bash results/run_gpu_tests.sh                     # runs 10 tests
 python3 master_check.py --check --tier 0          # validates
@@ -312,7 +312,7 @@ Person 5's pruning pipeline outputs sparse weight matrices as NPZ files. Place t
 
 ```bash
 ./gpu_baseline data/<model>_A.npz data/<model>_B.npz results/<model>_cusparse_out.npz
-./naive_kernel data/<model>_A.npz data/<model>_B.npz results/<model>_naive_out.npz
+./warp_row_kernel data/<model>_A.npz data/<model>_B.npz results/<model>_warp_row_out.npz
 ```
 
 For TinyLlama-shaped weights (2048×5632 at high density), use `./gpu_baseline_alg3`
