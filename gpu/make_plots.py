@@ -271,4 +271,90 @@ plt.savefig("plots/fig4_energy_efficiency.pdf", bbox_inches="tight")
 plt.close()
 print("fig4_energy_efficiency.pdf")
 
-print("\nAll 4 figures saved to gpu/plots/")
+
+# ════════════════════════════════════════════════════════════════════════════
+# FIG 5 — Crossover Analysis: cuSPARSE vs. Naive on Synthetic N×N Matrices
+#   2×2 grid (one subplot per sparsity level: 90 / 95 / 99 / 99.9%)
+#   x-axis: matrix size N, y-axis: runtime (ms, log scale)
+#   Vertical dotted line at first N where cuSPARSE beats naive
+# ════════════════════════════════════════════════════════════════════════════
+crossover = pd.read_csv("crossover_results.csv")
+crossover["cusparse_ms"] = pd.to_numeric(crossover["cusparse_ms"], errors="coerce")
+crossover["naive_ms"]    = pd.to_numeric(crossover["naive_ms"],    errors="coerce")
+
+SPARSITIES_CO = [90.0, 95.0, 99.0, 99.9]
+OOM_NOTE = "Missing cuSPARSE point = GPU OOM (scratch buffer exceeds 512 MB)"
+
+fig, axes = plt.subplots(2, 2, figsize=(12, 7), layout="constrained")
+axes = axes.flatten()
+
+for ax, sp in zip(axes, SPARSITIES_CO):
+    sub = crossover[crossover["sparsity_pct"] == sp]
+
+    d_naive = sub[sub["naive_ms"].notna()]
+    ax.semilogy(d_naive["N"], d_naive["naive_ms"], "o-", color=C_NAIVE, label="Naive")
+
+    d_csp = sub[sub["cusparse_ms"].notna()]
+    if not d_csp.empty:
+        ax.semilogy(d_csp["N"], d_csp["cusparse_ms"], "s--", color=C_CSP, label="cuSPARSE")
+
+    merged = sub[sub["cusparse_ms"].notna() & sub["naive_ms"].notna()]
+    co_rows = merged[merged["cusparse_ms"] < merged["naive_ms"]]
+    if not co_rows.empty:
+        co_N = int(co_rows["N"].iloc[0])
+        ax.axvline(co_N, color="#888888", linestyle=":", linewidth=1.4,
+                   label=f"Crossover N={co_N}")
+
+    ax.set_title(f"Sparsity {sp}%")
+    ax.set_xlabel("Matrix Size N (N×N)")
+    ax.set_ylabel("Runtime (ms)")
+    all_N = sorted(sub["N"].unique())
+    ax.set_xticks(all_N[::2])
+    ax.tick_params(axis="x", labelrotation=30, labelsize=8)
+    ax.legend(fontsize=8)
+    ax.grid(True, which="both", alpha=0.3)
+
+fig.suptitle("Crossover Analysis: cuSPARSE vs. Naive — Synthetic N×N Square Matrices",
+             fontsize=12, fontweight="bold")
+fig.text(0.5, -0.02, OOM_NOTE, ha="center", fontsize=8, color="#555555", style="italic")
+plt.savefig("plots/fig5_crossover_analysis.pdf", bbox_inches="tight")
+plt.close()
+print("fig5_crossover_analysis.pdf")
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# FIG 6 — Post-Pruning Perplexity Degradation (Wanda, WikiText-2)
+#   1×2 grid: GPT-2 (left) and TinyLlama (right)
+#   x-axis: sparsity %, y-axis: perplexity (log scale)
+#   Dashed horizontal line at baseline (unpruned) perplexity
+# ════════════════════════════════════════════════════════════════════════════
+eval_df = pd.read_csv("pruned_eval.csv")
+
+EVAL_MODELS = ["gpt2", "tinyllama"]
+EVAL_LABELS = {"gpt2": "GPT-2", "tinyllama": "TinyLlama-1.1B-Chat"}
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
+
+for ax, model in zip(axes, EVAL_MODELS):
+    sub = eval_df[eval_df["model"] == model].sort_values("sparsity")
+    sp_pct = (sub["sparsity"] * 100).astype(int)
+    baseline = float(sub["baseline_ppl"].iloc[0])
+
+    ax.semilogy(sp_pct, sub["pruned_ppl"], "o-", color=C_NAIVE, label="Pruned PPL")
+    ax.axhline(baseline, color=C_CSP, linestyle="--", linewidth=1.5,
+               label=f"Baseline PPL ({baseline:.1f})")
+
+    ax.set_title(EVAL_LABELS[model])
+    ax.set_xlabel("Sparsity (%)")
+    ax.set_ylabel("Perplexity (log scale)")
+    ax.set_xticks(sp_pct.tolist())
+    ax.legend()
+    ax.grid(True, which="both", alpha=0.3)
+
+fig.suptitle("Post-Pruning Perplexity Degradation — Wanda on WikiText-2 Test Split",
+             fontsize=12, fontweight="bold")
+plt.savefig("plots/fig6_perplexity_degradation.pdf", bbox_inches="tight")
+plt.close()
+print("fig6_perplexity_degradation.pdf")
+
+print("\nAll 6 figures saved to gpu/plots/")
