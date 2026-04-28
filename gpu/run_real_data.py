@@ -45,6 +45,7 @@ CORRECTNESS_TOL = 2e-4
 KERNELS = {
     "cusparse": "./gpu_baseline",
     "naive":    "./naive_kernel",
+    "dense":    "./dense_kernel",   # dense GEMM — no sparsity exploitation
 }
 
 # ── Layer configuration ────────────────────────────────────────────────────────
@@ -335,8 +336,8 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--prepare",  action="store_true")
     parser.add_argument("--check",    action="store_true")
-    parser.add_argument("--kernel", nargs="+", choices=["cusparse", "naive"],
-                        default=["cusparse", "naive"])
+    parser.add_argument("--kernel", nargs="+", choices=["cusparse", "naive", "dense"],
+                        default=["cusparse", "naive", "dense"])
     parser.add_argument("--tol",    type=float, default=CORRECTNESS_TOL)
     parser.add_argument("--csv",    type=str,   default=None,
                         help="CSV output path for --check (default: results/real_data_results.csv)")

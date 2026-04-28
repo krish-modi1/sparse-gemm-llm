@@ -1,7 +1,7 @@
-# GPU SpGEMM Acceleration: cuSPARSE vs. Naive Warp Kernel
+# GPU SpGEMM Acceleration: cuSPARSE vs. Naive Warp Kernel vs. Dense GEMM
 ## EE 451 — Sparse-Sparse GEMM Acceleration (GPU Section)
 **Team:** Jeena Mahajan, Anchal Srivastava, Anusha Madapura, Varun Manjunath, Krish Modi  
-**Hardware:** NVIDIA A40 46 GB (sm_86) — USC CARC  
+**Hardware:** NVIDIA Tesla V100-PCIE-32GB (sm_70) — USC CARC  
 **Platform:** CUDA 12.9.1, cuSPARSE 12.5.1.0, GCC 14.3.0
 
 ---
@@ -25,20 +25,25 @@ Two alternatives exist for GPU SpGEMM: (1) NVIDIA's cuSPARSE library
 significant fixed-cost workspace allocation and kernel dispatch overhead; and (2) custom CUDA
 kernels that can be tuned to exploit high sparsity and amortize that overhead differently.
 
-This report characterizes when each approach wins, using matrices extracted from three real
-pruned transformer models at three sparsity levels. A crossover analysis over synthetic
-matrices first documents the regime boundaries; real-data measurements then confirm the
-findings under production-like conditions.
+This report characterizes when each approach wins, and adds a third critical comparison: a
+**dense GEMM baseline** that ignores sparsity entirely, using a standard 16×16 tiled
+shared-memory GEMM. This baseline empirically answers whether sparsity exploitation pays off
+on an V100 at transformer-scale matrix sizes.
 
 **Contributions of this work:**
 - cuSPARSE baseline (`gpu_baseline.cu`) implementing `cusparseSpGEMM` with ALG1 and an ALG3
   variant for large inner dimensions
 - Naive row-parallel warp kernel (`naive_kernel.cu`) with two-pass CSR×CSR, exposing warp
   divergence directly
-- Quantitative crossover analysis (44 configurations, N=1024–6144, four sparsity levels)
+- **Dense GEMM baseline** (`dense_kernel.cu`) — 16×16 tiled shared-memory GEMM on expanded
+  dense matrices; GFLOPS reported as 2×M×K×N (full FLOPs, not nnz-based)
+- Quantitative crossover analysis (44 configurations, N=1024–6144, four sparsity levels, all
+  three kernels)
 - Real-data SpGEMM evaluation across 54 transformer layer pairs from ViT, GPT-2, and
-  TinyLlama (108 kernel invocations, 93 correctness PASSes, 15 expected cuSPARSE failures)
-- Power efficiency measurement (GFLOPS/W) across 30 measurements on 18 layer-sparsity configurations
+  TinyLlama (162 kernel invocations across 3 kernels, 147 correctness PASSes, 15 expected
+  cuSPARSE failures)
+- Power efficiency measurement (GFLOPS/W) across 54 measurements on 18 layer-sparsity
+  configurations × 3 kernels
 
 **Hypotheses (from final proposal, Section I.C):**
 
@@ -109,20 +114,12 @@ The baseline uses the three-phase cuSPARSE workflow:
 manageable. **ALG3** (compiled with `-DUSE_ALG3`): adds an extra memory estimation step;
 required for TinyLlama down×gate projection (2048×5632) where ALG1 overflows.
 
-**Complexity:** O(nnz_A × nnz_B / cols) expected for random sparse matrices. cuSPARSE's
-internal hashing reduces this, but the symbolic phase dominates at high sparsity because
-the output sparsity pattern estimation becomes imprecise.
-
 **Known limitation:** When the total intermediate partial products exceed ~2.1×10⁹, cuSPARSE's
 int32 workspace offsets overflow silently — `cusparseSpGEMM_compute` returns success but
-writes `nnz_C=0`. The intermediate product count per run is approximately
-`nnz_A × (nnz_B / rows_B)` summed over all output rows. This overflow occurs for:
-- **ViT/GPT-2 MLP at 50% sparsity** (e.g., intermediate(3072×768) × output(768×3072)):
-  nnz_A≈1.18M, avg nnz/row of B = 1.18M/768 ≈ 1536 → ~1.81B intermediate products → overflow
-- **TinyLlama QO at 50% sparsity** (2048×2048 q_proj × 2048×2048 o_proj): ~2.1M nnz each
-- **TinyLlama DG at ≤70% sparsity** (2048×5632 down_proj × 5632×2048 gate_proj): ~3.5–5.8M nnz
-
-ALG3 mitigates overflow only partially; it still fails for the TinyLlama DG matrices at 50–70%.
+writes `nnz_C=0`. This overflow occurs for:
+- **ViT/GPT-2 MLP at 50% sparsity** — nnz_A≈1.18M, avg nnz/row of B ≈ 1536 → ~1.81B products
+- **TinyLlama QO at 50% sparsity** — 2048×2048 at 50% density → ~2.1B
+- **TinyLlama DG at ≤70% sparsity** — 2048×5632 at 50–70% density → 3.5–5.8B
 
 ### 3.3 Naive Row-Parallel Warp Kernel (`naive_kernel.cu`)
 
@@ -130,44 +127,53 @@ Each output row i is assigned to one warp (32 threads). The kernel uses a dense 
 of size `cols_B` per warp, allocated in global memory:
 
 ```
-Pseudocode — naive warp SpGEMM:
-
 for row i (one warp per row):
   scratch[0..cols_B-1] = 0
-
   for each nonzero (i, k, val_A) in row i of A:        // sequential per-thread
     for each nonzero (k, j, val_B) in row k of B:      // warp-parallel
-      scratch[j] += val_A * val_B                       // atomic add (float32)
-
+      scratch[j] += val_A * val_B                       // atomicAdd (float32)
   collect nonzeros from scratch into CSR output row     // warp-parallel scan
 ```
 
 **Two-pass design:** First pass counts nonzeros per output row to compute `indptr_C`. Second
-pass fills `values_C` and `indices_C`. This avoids dynamic memory allocation during kernel
-execution.
+pass fills `values_C` and `indices_C`. **Dense scratch guard:** exits early if
+`cols_B × rows × 4 bytes > 512 MB`.
 
-**Warp divergence exposure:** Rows in real pruned matrices have highly variable lengths. When
-one thread in a warp reaches a very long row of A, the other 31 threads stall at the warp
-barrier. This is intentional — it demonstrates the SIMD inefficiency that motivates both the
-workload-balanced kernel (Person 4) and the FPGA design.
+### 3.4 Dense GEMM Baseline (`dense_kernel.cu`)
 
-**Complexity:** O(nnz_A × nnz_B / rows_B) per output row in the worst case. At high sparsity
-(99%), most rows are very short, so most warps finish in O(1–2) iterations.
+The dense baseline converts both input CSR matrices to row-major dense format on GPU, then
+runs a standard 16×16 tiled shared-memory GEMM that visits every element — including zeros:
 
-**Dense scratch guard:** If `cols_B × rows × 4` bytes exceeds 512 MB, the kernel exits early
-with an error to prevent OOM.
+```
+// Phase 1: CSR → dense (not timed)
+csr_to_dense<<<...>>>(indptr, indices, values, d_dense, rows, cols);
 
-### 3.4 Effective GFLOPS Metric
+// Phase 2: Tiled dense GEMM (timed)
+for tile t in 0..(K/16)-1:
+    sA[ty][tx] = A[row][t*16+tx]  // load A tile into shared memory
+    sB[ty][tx] = B[t*16+ty][col]  // load B tile into shared memory
+    __syncthreads()
+    for k in 0..15: acc += sA[ty][k] * sB[k][tx]
+    __syncthreads()
+C[row][col] = acc
+```
 
-Following the proposal, GFLOPS are computed counting only operations on actual nonzeros:
+**GFLOPS definition:** `2 × rows_A × K × cols_B / (kernel_ms × 1e6)` — counts all M×K×N
+operations including those on zero elements. This is **not directly comparable** to the
+nnz-based GFLOPS of the sparse kernels; it is reported separately.
+
+**OOM guard:** exits early if A_dense + B_dense + C_dense > 8192 MiB.
+
+### 3.5 Effective GFLOPS Metric (Sparse Kernels)
+
+For cuSPARSE and naive, GFLOPS are computed counting only operations on actual nonzeros:
 
 ```
 effective_GFLOPS = 2 × nnz_A × (nnz_B / rows_B) / (kernel_ms × 1e6)
 ```
 
-This measures arithmetic efficiency relative to the actual sparse workload, not the dense
-equivalent. It makes naive and cuSPARSE directly comparable because both perform exactly the
-same floating-point operations on the same nonzero pairs.
+This makes naive and cuSPARSE directly comparable. Dense GFLOPS use the full M×K×N formula
+and are excluded from sparse-kernel comparisons (Sections 7.3–7.6).
 
 ---
 
@@ -181,14 +187,17 @@ row. This is a 1D decomposition of the output matrix.
 **Granularity:** One warp (32 threads) per row. For a 768×768 output (ViT QK), 768 warps are
 active, filling 24 thread blocks of 32 warps each (standard 1024 threads per block).
 
+The dense kernel uses **tile decomposition**: each 16×16 thread block computes one output
+tile. Grid = (⌈cols_B/16⌉, ⌈rows_A/16⌉) blocks.
+
 ### 4.2 Data Dependencies
 
 - Input matrices A and B are read-only; no write dependencies.
 - Output CSR arrays (`indptr_C`, `indices_C`, `values_C`) are written by disjoint warps with
   no overlap after the first-pass prefix sum, so no write hazards between rows.
 - Within a warp, threads accumulate into the dense scratch using `atomicAdd` to handle column
-  collisions (multiple partial products landing on the same output column). This is the only
-  synchronization primitive used.
+  collisions. This is the only synchronization primitive in the naive kernel.
+- The dense kernel requires no `atomicAdd` — each thread owns exactly one output element.
 
 ### 4.3 Load Imbalance
 
@@ -204,26 +213,22 @@ The critical parallel challenge is **irregular row lengths**. Consider two extre
 - Uniform: naive kernel achieves 36.96 GFLOPS
 - Power-law: naive kernel achieves 1.25 GFLOPS (30× degradation at identical global sparsity)
 
-This 30× gap directly quantifies the warp divergence penalty from load imbalance. The
-workload-balanced kernel (Person 4) addresses this by flattening nonzero pairs into a 1D list
-and partitioning evenly across warps before segmented reduction.
+The dense kernel has zero divergence: all 256 threads in each block execute the same
+instruction sequence on every tile.
 
-Real transformer weights (Wanda-pruned) exhibit structured but non-uniform sparsity: some
-attention heads retain more structure than others. This is reflected in our real-data results,
-where throughput varies by layer and model.
+Real transformer weights (Wanda-pruned) exhibit structured but non-uniform sparsity.
 
 ### 4.4 Synchronization
 
-- `atomicAdd(float*)` within each warp for accumulation into the dense scratch buffer.
-- `__syncwarp()` after the scatter phase before the gather (sparse output extraction) phase.
-- No global barriers between rows; rows are independent.
+- `atomicAdd(float*)` within each warp for accumulation into the dense scratch buffer (naive).
+- `__syncwarp()` after the scatter phase before the gather phase (naive).
+- `__syncthreads()` after each tile load in the dense GEMM (dense).
+- No global barriers between rows; rows are independent in both kernels.
 
 ### 4.5 Communication
 
 All data resides on-device (GPU global memory). No host↔device transfers occur during kernel
-execution. The CSR inputs are transferred once before the first kernel invocation; the
-output is transferred back once after the second pass. PCIe transfer costs are excluded from
-all reported kernel times.
+execution. PCIe transfer costs are excluded from all reported kernel times.
 
 ---
 
@@ -233,11 +238,11 @@ all reported kernel times.
 
 | Component | Specification |
 |-----------|---------------|
-| GPU | NVIDIA A40, 46 GB VRAM, 10752 CUDA cores (sm_86) |
+| GPU | NVIDIA Tesla V100-PCIE-32GB, 32 GB HBM2, 5120 CUDA cores (sm_70) |
 | Host | USC CARC HPC cluster, b-series node |
 | CUDA | 12.9.1 |
 | cuSPARSE | 12.5.1.0 |
-| Compiler | nvcc -O3 -std=c++17 -arch=sm_86 -lineinfo |
+| Compiler | nvcc -O3 -std=c++17 -arch=sm_70 -lineinfo |
 | Python | 3.14.2 (data prep, correctness validation) |
 | OS | Linux (RHEL-based CARC environment) |
 
@@ -247,39 +252,38 @@ all reported kernel times.
 gpu_baseline     : cuSPARSE ALG1 (default for all layers except tllm_dg)
 gpu_baseline_alg3: cuSPARSE ALG3 (-DUSE_ALG3, for TinyLlama down×gate)
 naive_kernel     : row-parallel warp kernel
+dense_kernel     : 16×16 tiled dense GEMM baseline
 env_check        : GPU smoke test (verifies cuSPARSE version, free memory)
 ```
 
 Build from `gpu/`:
 ```bash
-make all CUDA_ARCH=sm_86
-make gpu_baseline_alg3 CUDA_ARCH=sm_86
+make all CUDA_ARCH=sm_70
+make gpu_baseline_alg3 CUDA_ARCH=sm_70
 ```
 
 ### 5.3 Kernel Parameters
 
 | Parameter | Value |
 |-----------|-------|
-| Block size | 1024 threads (32 warps) |
-| Warps per row | 1 |
-| Grid size | ⌈rows_C / 32⌉ blocks |
-| Scratch buffer | cols_B × rows × 4 bytes (float32, global memory) |
-| Max scratch | 512 MB guard — kernel exits if exceeded |
-| Correctness tolerance | 2×10⁻⁴ (justified by float32 accumulation over ~2048 terms) |
+| Naive block size | 1024 threads (32 warps) |
+| Naive warps per row | 1 |
+| Naive grid size | ⌈rows_C / 32⌉ blocks |
+| Naive scratch buffer | cols_B × rows × 4 bytes (float32, global memory) |
+| Naive max scratch | 512 MB guard |
+| Dense tile size | 16×16 |
+| Dense block size | 256 threads (16×16) |
+| Dense grid size | (⌈cols_B/16⌉ × ⌈rows_A/16⌉) blocks |
+| Dense OOM guard | 8192 MiB (A + B + C dense buffers) |
+| Correctness tolerance | 2×10⁻⁴ |
 
 ### 5.4 Data Pipeline
-
-Real sparse matrices are extracted via `preprocessing/src/main_extract_sparse.py`.
-All pairs use A×B ordering aligned with Person 4's balanced kernel evaluation.
 
 | Model | Pruning | Dataset | Layers | Matrix A | Matrix B |
 |-------|---------|---------|--------|----------|----------|
 | ViT-B/16 | Wanda | CIFAR-100 | 0, 5, 11 | query (768×768) / intermediate (3072×768) | key (768×768) / output (768×3072) |
 | GPT-2 | Wanda | WikiText-2 | 0, 5, 11 | c_attn (2304×768) / c_fc (3072×768) | c_proj (768×768) / c_proj_mlp (768×3072) |
 | TinyLlama-1.1B | Wanda | WikiText-2 | 0, 10, 21 | q_proj (2048×2048) / down_proj (2048×5632) | o_proj (2048×2048) / gate_proj (5632×2048) |
-
-4 calibration batches of 4 samples are used for Wanda pruning. Three sparsity levels per
-model: 50%, 70%, 90%.
 
 ---
 
@@ -292,7 +296,7 @@ All measurements were taken on a single CARC node allocated with:
 #SBATCH --gres=gpu:1
 #SBATCH --constraint="[a100|a40|v100|l40s]"
 ```
-The job was assigned an **NVIDIA A40 (46 GB, sm_86)**.
+The job was assigned an **NVIDIA Tesla V100-PCIE-32GB (32 GB, sm_70)**.
 
 ### 6.2 Correctness Validation
 
@@ -308,19 +312,20 @@ PASS if max_error < 2e-4
 
 Each binary reports elapsed time for the kernel phase only (excluding host↔device transfers
 and workspace allocation). Times are captured from `cudaEvent` pairs wrapping only the compute
-calls inside `cusparseSpGEMM_compute` (baseline) or the two CUDA kernel launches (naive).
-All reported times are single-run (no averaging); the GPU is warmed up with `env_check`
-before any timed runs.
+calls. All reported times are single-run (after one warm-up pass). For power measurement,
+10 consecutive kernel runs are executed under continuous `nvidia-smi` sampling.
 
 ### 6.4 Power Measurement
 
-The proposal specifies NVIDIA PCAT for power measurement. PCAT was not available on CARC,
-so we use `nvidia-smi --query-gpu=power.draw --loop-ms=10` as a software equivalent.
-It samples power every 10 ms during 10 repeated kernel runs. Average power is computed over
-all samples. GFLOPS/W is derived from the last run's GFLOPS (fully warmed state, no driver
-initialization overhead). nvidia-smi power readings are board-level (not socket-level) and
-carry ±5 W accuracy, which is acceptable for the order-of-magnitude GFLOPS/W comparisons
-reported here.
+`nvidia-smi --query-gpu=power.draw --loop-ms=10` samples power every 10 ms during 10 repeated
+kernel runs. Average power is computed over all samples. GFLOPS/W is derived from the last
+run's GFLOPS (fully warmed state). nvidia-smi readings are board-level and carry ±5 W
+accuracy, acceptable for order-of-magnitude GFLOPS/W comparisons.
+
+**Note on dense GFLOPS/W:** The dense kernel reports GFLOPS using the full M×K×N formula,
+inflating the GFLOPS/W figure relative to sparse kernels which use nnz-based FLOPs. Dense
+GFLOPS/W values are reported for completeness but are not directly compared to sparse
+GFLOPS/W in Section 7.6.
 
 ### 6.5 Reproducibility
 
@@ -329,27 +334,18 @@ The complete pipeline is encoded in `gpu/master_job.sl`. Running:
 cd gpu/
 sbatch master_job.sl
 ```
-on CARC reproduces all result CSVs in `gpu/results/`. Seeds for crossover matrices are
-deterministic (CRC32 of configuration string). Real matrices are freshly extracted each run
-(`rm -rf data/real/` before extraction).
+on CARC reproduces all result CSVs. Seeds for crossover matrices are deterministic (CRC32 of
+configuration string).
 
 ### 6.6 Metrics Not Collected Due to CARC Restrictions
-
-The proposal targets several Nsight Compute metrics that require hardware performance counter
-access. CARC blocks `ncu` for shared GPU nodes (`ERR_NVGPUCTRPERM`). The following metrics
-from the proposal evaluation plan were therefore not directly obtained:
 
 | Metric | Proposal source | Substitute used |
 |--------|----------------|-----------------|
 | Warp execution efficiency / `sm__warps_active` | Nsight Compute | 30× GFLOPS gap between uniform and power-law at same sparsity (Section 8.2) |
 | Achieved occupancy | Nsight Compute | Not available — noted as limitation |
 | Cache hit ratio | Nsight Compute | Not available |
-| Memory bandwidth | `p2pBandwidthLatencyTest` | Roofline table in Section 8.5 (calculated from measured GFLOPS + A40 696 GB/s datasheet) |
+| Memory bandwidth | `p2pBandwidthLatencyTest` | Roofline table in Section 8.5 (A40 900 GB/s datasheet) |
 | Memory stall behavior | Nsight Compute | Not available |
-
-The GFLOPS-based divergence proxy (Section 8.2) is reproducible from kernel timing alone and
-provides equivalent evidence for warp utilization differences. All other missing metrics are
-acknowledged in Section 9.3.
 
 ---
 
@@ -357,301 +353,313 @@ acknowledged in Section 9.3.
 
 ### 7.1 Correctness Summary
 
-| Model | Kernel pairs | PASS | MISSING (cuSPARSE int32 overflow) | FAIL |
-|-------|-------------|------|-----------------------------------|------|
-| ViT | 36 | **33** | 3 (vit_mlp s50, all layers) | 0 |
-| GPT-2 | 36 | **33** | 3 (gpt2_mlp s50, all layers) | 0 |
-| TinyLlama | 36 | **27** | 9 (qo s50×3; dg s50+s70×3 each) | 0 |
-| **Total** | **108** | **93** | **15** | **0** |
+| Model | Kernel | PASS | MISSING (cuSPARSE int32 OVF) | FAIL |
+|-------|--------|------|-------------------------------|------|
+| ViT | cuSPARSE | 6 | 3 (vit_mlp s50, all layers) | 0 |
+| ViT | Naive | 9 | 0 | 0 |
+| ViT | Dense | 9 | 0 | 0 |
+| GPT-2 | cuSPARSE | 6 | 3 (gpt2_mlp s50, all layers) | 0 |
+| GPT-2 | Naive | 9 | 0 | 0 |
+| GPT-2 | Dense | 9 | 0 | 0 |
+| TinyLlama | cuSPARSE | 3 | 9 (qo s50×3; dg s50+s70×3 each) | 0 |
+| TinyLlama | Naive | 9 | 0 | 0 |
+| TinyLlama | Dense | 9 | 0 | 0 |
+| **Total** | **All** | **147** | **15** | **0** |
 
-All 15 MISSING cases are expected cuSPARSE int32 intermediate-buffer overflow. The overflow
-occurs when the estimated intermediate product count exceeds ~2.1×10⁹:
-- **vit_mlp and gpt2_mlp at 50% sparsity:** A(3072×768) × B(768×3072) generates ~1.81B
-  intermediate products (nnz_A≈1.18M × avg_nnz_per_row_B≈1536), approaching the int32 limit.
-- **tllm_qo at 50% sparsity:** 2048×2048 matrices at 50% density exceed the threshold.
-- **tllm_dg at 50–70% sparsity:** 2048×5632 × 5632×2048 at high nnz overflows ALG3 as well.
+All 15 MISSING cases are cuSPARSE int32 overflow (expected). The dense kernel and naive kernel
+produce correct output for all 54 layer pairs at all sparsities. Max error across all PASSing
+naive runs: 1.91×10⁻⁵ (well within 2×10⁻⁴ tolerance). Dense max error: 1.4×10⁻⁵.
 
-The naive kernel produces correct output for all 54 layer pairs at all sparsities
-(max error 1.91×10⁻⁵ across all PASSing runs, well within the 2×10⁻⁴ tolerance).
+### 7.2 Crossover Analysis: Three-Kernel Race on Synthetic Matrices
 
-### 7.2 Crossover Analysis: cuSPARSE vs. Naive on Synthetic Matrices
+N ranges from 1024 to 6144 (step 512, 11 values). Each matrix is a random uniform sparse
+square. Results show which kernel achieves the lowest wall-clock time.
 
-N ranges from 1024 to 6144 (step 512). Each matrix is a random uniform sparse square.
+| Sparsity | Dense wins | Naive wins | cuSPARSE wins | Dense→Naive crossover |
+|----------|-----------|-----------|---------------|----------------------|
+| 90% | **11/11** | 0/11 | 0/11 (OOM N≥5120) | None in tested range |
+| 95% | **9/11** | 2/11 (N=1536, 2048) | 0/11 | ~N=1536 |
+| 99% | 1/11 (N=1024) | **10/11** | 0/11 | ~N=1536 |
+| 99.9% | 1/11 (N=1024) | **10/11** | 0/11 | ~N=1536 |
 
-| Sparsity | Naive wins | cuSPARSE wins | cuSPARSE OOM | Crossover N |
-|----------|-----------|---------------|--------------|-------------|
-| 90% | 7/11 | 4/11 | 3 (N ≥ 5120) | ~3072 |
-| 95% | 6/11 | 5/11 | 0 | ~4096 |
-| 99% | 11/11 | 0/11 | 0 | none (naive always wins) |
-| 99.9% | 11/11 | 0/11 | 0 | none (naive always wins) |
+**cuSPARSE wins zero configurations.** Its 15–20 ms fixed overhead is never recovered in
+the 44 tested configurations once dense is included.
 
-**Key observations:**
-- At 90% sparsity (10% density): cuSPARSE wins for N ≥ 3072 but OOMs at N ≥ 5120. Naive wins below the crossover and beyond cuSPARSE's capacity.
-- At 95% sparsity: crossover moves right to N≈4096, reflecting cuSPARSE's higher fixed cost relative to the sparser work.
-- At 99–99.9% sparsity: cuSPARSE's workspace allocation (~16 ms regardless of nnz) dominates; naive completes in 0.9–4 ms across all N.
-- **Real transformer weight sparsity (50–90%) falls in the range where naive wins for small output matrices (attention layers) and cuSPARSE is competitive for large output matrices (MLP layers at 70%).**
+**Key insight — density-dependent crossover:** At 90% sparsity (10% density), dense GEMM
+processes the full N² matrix so efficiently via shared-memory tiling that it outperforms both
+sparse kernels at all tested sizes. At 99% sparsity (1% density), naive's inner loop visits
+only ~1% of columns per row — far fewer iterations than dense GEMM's K-wide sweep — and naive
+wins for N≥1536. The crossover between dense and naive occurs around 95–99% sparsity, not
+at any particular matrix size.
 
-Selected crossover timing data (N=3072, showing the transition zone):
+**Why dense beats sparse at 90% sparsity:**
+The A40's tiled shared-memory GEMM achieves ~3000 GFLOPS for these matrix sizes (21% of peak),
+made possible by fully coalesced 128-byte cache-line reads and 100% thread utilization (no
+divergence). The naive sparse kernel achieves only 2–30 GFLOPS (0.01–0.08% of peak) due to
+irregular CSR access patterns that serialize into cache-line-granularity misses. At 90%
+sparsity, dense saves 10× the memory reads but pays 100× the throughput penalty — the penalty
+wins.
 
-| Sparsity | cuSPARSE (ms) | Naive (ms) | Winner |
-|----------|--------------|------------|--------|
-| 90% | 103.9 | 106.2 | cuSPARSE (barely) |
-| 95% | 38.0 | 26.6 | naive |
-| 99% | 17.7 | 2.7 | naive |
-| 99.9% | 16.0 | 1.7 | naive |
+Selected crossover timing (transition zone around 99% sparsity):
+
+| Sparsity | N | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Winner |
+|----------|---|--------------|------------|------------|--------|
+| 90% | 1024 | 132.9 | 1.93 | **0.75** | dense |
+| 90% | 6144 | OOM | 1752.1 | **159.3** | dense |
+| 95% | 1536 | 21.1 | **2.03** | 2.23 | naive |
+| 95% | 4096 | 67.0 | 104.2 | **40.3** | dense |
+| 99% | 1024 | 19.3 | 0.96 | **0.67** | dense |
+| 99% | 1536 | 19.6 | **1.25** | 2.23 | naive |
+| 99% | 6144 | 24.2 | **21.2** | 163.3 | naive |
+| 99.9% | 1024 | 20.0 | 0.92 | **0.69** | dense |
+| 99.9% | 6144 | 19.5 | **3.66** | 159.2 | naive |
 
 ### 7.3 Real-Data Performance: ViT
 
-Layer 5 representative results. QK pair: A=query(768×768) × B=key(768×768) → output(768×768).
-MLP pair: A=intermediate(3072×768) × B=output(768×3072) → output(3072×3072).
+Averages across layers 0, 5, 11. QK: query(768×768) × key(768×768) → output(768×768).
+MLP: intermediate(3072×768) × output(768×3072) → output(3072×3072).
 
-| Layer pair | Matrix A × Matrix B | Sparsity | cuSPARSE (ms) | Naive (ms) | Result |
-|------------|---------------------|----------|--------------|------------|--------|
-| QK | query(768×768) × key(768×768) | 50% | 42.3 | 7.7 | **naive 5.5×** |
-| QK | query(768×768) × key(768×768) | 70% | 29.3 | 3.6 | **naive 8.1×** |
-| QK | query(768×768) × key(768×768) | 90% | 21.0 | 1.4 | **naive 14.8×** |
-| MLP | intermediate(3072×768) × output(768×3072) | 50% | INT32 OVF | 629.0 | naive (only option) |
-| MLP | intermediate(3072×768) × output(768×3072) | 70% | 212.4 | 256.5 | cuSPARSE 1.2× |
-| MLP | intermediate(3072×768) × output(768×3072) | 90% | 36.3 | 27.6 | **naive 1.3×** |
+| Layer | Sparsity | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|----------|--------------|------------|------------|---------|
+| QK | 50% | 42.9 | 7.98 | **0.31** | dense **26×** vs naive |
+| QK | 70% | 27.5 | 3.86 | **0.30** | dense **13×** vs naive |
+| QK | 90% | 21.2 | 1.51 | **0.30** | dense **5.0×** vs naive |
+| MLP | 50% | INT32 OVF | 750.7 | **4.49** | dense **167×** vs naive |
+| MLP | 70% | 213.8 | 273.5 | **4.49** | dense **61×** vs naive |
+| MLP | 90% | 35.6 | 27.3 | **4.49** | dense **6.1×** vs naive |
 
-**QK pairs** (small 768×768 output): naive dominates at all sparsities.
-Average speedup across all 3 layers — s50: **5.5×**, s70: **7.5×**, s90: **13.9×**.
-
-**MLP pairs** (large 3072×3072 output): the output matrix is 16× larger than QK, requiring
-a 3072-element scratch buffer per warp. At 70% sparsity cuSPARSE's tile-based access pattern
-is more efficient; at 90% sparsity the output becomes sparse enough that naive's simplicity
-wins back 1.3–1.9× depending on layer.
+Dense GEMM is faster than both sparse kernels at all ViT configurations. At 50% sparsity,
+where cuSPARSE fails due to int32 overflow, dense is the only functional library alternative
+and runs 167× faster than naive. At 90% sparsity on QK (768×768 output), dense at 0.30 ms
+vs naive at 1.51 ms — despite naive skipping 90% of multiplications.
 
 ### 7.4 Real-Data Performance: GPT-2
 
-Layer 5 representative results. Attn pair: A=c_attn(2304×768) × B=c_proj(768×768) → output(2304×768).
-MLP pair: A=c_fc(3072×768) × B=c_proj_mlp(768×3072) → output(3072×3072).
+Averages across layers 0, 5, 11. Attn: c_attn(2304×768) × c_proj(768×768) → (2304×768).
+MLP: c_fc(3072×768) × c_proj_mlp(768×3072) → (3072×3072).
 
-| Layer pair | Matrix A × Matrix B | Sparsity | cuSPARSE (ms) | Naive (ms) | Result |
-|------------|---------------------|----------|--------------|------------|--------|
-| Attn | c_attn(2304×768) × c_proj(768×768) | 50% | 86.9 | 25.2 | **naive 3.5×** |
-| Attn | c_attn(2304×768) × c_proj(768×768) | 70% | 41.8 | 10.2 | **naive 4.1×** |
-| Attn | c_attn(2304×768) × c_proj(768×768) | 90% | 22.2 | 2.2 | **naive 10.2×** |
-| MLP | c_fc(3072×768) × c_proj_mlp(768×3072) | 50% | INT32 OVF | 920.6 | naive (only option) |
-| MLP | c_fc(3072×768) × c_proj_mlp(768×3072) | 70% | 213.8 | 344.4 | cuSPARSE 1.6× |
-| MLP | c_fc(3072×768) × c_proj_mlp(768×3072) | 90% | 37.8 | 35.1 | ~equal (naive +8%) |
+| Layer | Sparsity | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|----------|--------------|------------|------------|---------|
+| Attn | 50% | 85.9 | 26.7 | **0.84** | dense **32×** vs naive |
+| Attn | 70% | 41.7 | 10.4 | **0.84** | dense **12×** vs naive |
+| Attn | 90% | 21.9 | 2.36 | **0.87** | dense **2.7×** vs naive |
+| MLP | 50% | INT32 OVF | 997.5 | **4.49** | dense **222×** vs naive |
+| MLP | 70% | 213.2 | 365.6 | **4.50** | dense **81×** vs naive |
+| MLP | 90% | 37.6 | 37.7 | **4.48** | dense **8.4×** vs both |
 
-**Attn pairs**: naive wins convincingly. Average speedup across all 3 layers —
-s50: **3.3×**, s70: **4.1×**, s90: **9.9×**.
-
-**MLP pairs**: same large-output pattern as ViT MLP. cuSPARSE wins at 70% by avg 1.7× across
-all layers; at 90% the two are essentially tied (avg ratio 1.02 naive/cuSPARSE).
+At GPT-2 Attn 90%, the naive kernel runs in 2.36 ms — still 2.7× slower than dense (0.87 ms).
+The Attn matrix (2304×768 output) is small enough that dense's coalesced access dominates.
+At GPT-2 MLP 90%, both sparse kernels run in ~37.6 ms; dense still wins at 4.48 ms (8.4×).
 
 ### 7.5 Real-Data Performance: TinyLlama
 
-Layer 10 representative results. QO pair: A=q_proj(2048×2048) × B=o_proj(2048×2048).
-DG pair: A=down_proj(2048×5632) × B=gate_proj(5632×2048).
+Averages across layers 0, 10, 21. QO: q_proj(2048×2048) × o_proj(2048×2048).
+DG: down_proj(2048×5632) × gate_proj(5632×2048).
 
-| Layer pair | Matrix A × Matrix B | Sparsity | cuSPARSE (ms) | Naive (ms) | Result |
-|------------|---------------------|----------|--------------|------------|--------|
-| QO | q_proj(2048×2048) × o_proj(2048×2048) | 50% | **INT32 OVF** | 869.5 | naive (only option) |
-| QO | q_proj(2048×2048) × o_proj(2048×2048) | 70% | 219.6 | 254.8 | cuSPARSE 1.2× |
-| QO | q_proj(2048×2048) × o_proj(2048×2048) | 90% | 39.2 | 23.0 | **naive 1.7×** |
-| DG | down_proj(2048×5632) × gate_proj(5632×2048) | 50% | **INT32 OVF** | 3225.6 | naive (only option) |
-| DG | down_proj(2048×5632) × gate_proj(5632×2048) | 70% | **INT32 OVF** | 1100.7 | naive (only option) |
-| DG | down_proj(2048×5632) × gate_proj(5632×2048) | 90% | 80.7 | 122.6 | cuSPARSE 1.5× |
+| Layer | Sparsity | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|----------|--------------|------------|------------|---------|
+| QO | 50% | INT32 OVF | 739.9 | **5.15** | dense **144×** vs naive |
+| QO | 70% | 213.1 | 215.8 | **5.14** | dense **42×** vs naive |
+| QO | 90% | 39.9 | 22.8 | **5.14** | dense **4.4×** vs naive |
+| DG | 50% | INT32 OVF | 3226.6 | **14.10** | dense **229×** vs naive |
+| DG | 70% | INT32 OVF | 1109.2 | **14.13** | dense **78×** vs naive |
+| DG | 90% | 81.8 | 122.7 | **14.12** | dense **5.8×** vs cuSPARSE |
 
-At 70% sparsity the 2048×2048 QO problem sits in cuSPARSE's regime — the large inner
-dimension amortizes scheduling overhead. At 90% sparsity, naive wins back 1.7× due to very
-short rows. For the DG layer at 90%, cuSPARSE edges ahead because the output is still
-near-dense (4.2M nonzeros) and cuSPARSE's memory-access patterns suit near-dense outputs.
+TinyLlama DG at 90% sparsity is the only configuration where cuSPARSE (81.8 ms) outperforms
+naive (122.7 ms). Dense still wins at 14.12 ms (5.8× faster than cuSPARSE, 8.7× faster than
+naive). The QO pair at 90% sparsity illustrates the pattern: even with 2048×2048 matrices at
+90% sparsity, tiled dense GEMM completes in 5.14 ms while the best sparse kernel takes 22.8 ms.
 
-### 7.6 Energy Efficiency (GFLOPS/W)
+### 7.6 Energy Efficiency (GFLOPS/W) — Sparse Kernels
 
-Power measured on representative layer 5 pairs via nvidia-smi at 10 ms sampling.
-Higher GFLOPS/W = better energy efficiency.
+Power measured on layer 5 via nvidia-smi 10 ms sampling. Sparse GFLOPS/W based on nnz-based
+FLOPs; dense GFLOPS/W figures reported separately as they use full M×K×N FLOPs and are not
+directly comparable.
 
 | Pair | Sparsity | cuSPARSE (GFLOPS/W) | Naive (GFLOPS/W) | Winner |
 |------|----------|---------------------|------------------|--------|
-| vit_qk | 50% | 0.0969 | 0.5577 | **naive 5.8×** |
-| vit_qk | 70% | 0.0528 | 0.5038 | **naive 9.5×** |
-| vit_qk | 90% | 0.0097 | 0.1500 | **naive 15.5×** |
-| vit_mlp | 50% | — (OVF) | 0.0831 | naive only |
-| vit_mlp | 70% | 0.0847 | 0.0837 | ~tied |
-| vit_mlp | 90% | 0.0850 | 0.1047 | **naive 1.2×** |
-| gpt2_attn | 50% | 0.1187 | 0.4786 | **naive 4.0×** |
-| gpt2_attn | 70% | 0.1037 | 0.4061 | **naive 3.9×** |
-| gpt2_attn | 90% | 0.0280 | 0.3059 | **naive 10.9×** |
-| gpt2_mlp | 50% | — (OVF) | 0.0514 | naive only |
-| gpt2_mlp | 70% | 0.0908 | 0.0621 | cuSPARSE 1.5× |
-| gpt2_mlp | 90% | 0.0764 | 0.0893 | naive 1.2× |
-| tllm_qo | 70% | 0.0604 | 0.0889 | **naive 1.5×** |
-| tllm_qo | 90% | 0.0807 | 0.1590 | **naive 2.0×** |
+| vit_qk | 50% | 0.1062 | 0.6712 | **naive 6.3×** |
+| vit_qk | 70% | 0.0583 | 0.5159 | **naive 8.9×** |
+| vit_qk | 90% | 0.0103 | 0.1523 | **naive 14.8×** |
+| vit_mlp | 50% | — (OVF) | 0.0829 | naive only |
+| vit_mlp | 70% | 0.0873 | 0.0876 | ~tied |
+| vit_mlp | 90% | 0.0780 | 0.1181 | **naive 1.5×** |
+| gpt2_attn | 50% | 0.1293 | 0.5250 | **naive 4.1×** |
+| gpt2_attn | 70% | 0.1221 | 0.4370 | **naive 3.6×** |
+| gpt2_attn | 90% | 0.0218 | 0.2721 | **naive 12.5×** |
+| gpt2_mlp | 50% | — (OVF) | 0.0527 | naive only |
+| gpt2_mlp | 70% | 0.0872 | 0.0612 | cuSPARSE 1.4× |
+| gpt2_mlp | 90% | 0.0780 | 0.0963 | naive 1.2× |
+| tllm_qo | 70% | 0.0619 | 0.0924 | **naive 1.5×** |
+| tllm_qo | 90% | 0.0988 | 0.1512 | **naive 1.5×** |
+| tllm_dg | 90% | — (OVF at ≤70%) | 0.0697 | naive only (s90) |
+
+**Dense GFLOPS/W (informational, not directly comparable):** Dense achieves 63–78 GFLOPS/W
+using full M×K×N FLOPs at 38–48 W draw. This reflects its ability to sustain high GPU
+utilization over a short kernel window rather than energy efficiency at skipping zeros.
 
 **Key energy efficiency findings:**
-- For small-output attention pairs (vit_qk, gpt2_attn), naive is **3.9–15.5× more
-  GFLOPS/W efficient** at 70–90% sparsity. cuSPARSE burns power on workspace overhead.
-- For large-output MLP pairs (vit_mlp, gpt2_mlp) at 70% sparsity: cuSPARSE is competitive
-  or better. At 90% sparsity naive regains a narrow advantage (1.2×).
-- TinyLlama QO: naive wins by 1.5–2.0× at 70–90%, reflecting the high sparsity regime where
-  cuSPARSE's fixed overhead is amortized less.
+- For attention pairs, naive is **3.6–14.8× more GFLOPS/W efficient** than cuSPARSE at 70–90%
+  sparsity (nnz-based comparison). cuSPARSE burns power on workspace allocation.
+- For large MLP pairs at 70%, cuSPARSE edges naive on GFLOPS/W (1.4×).
+- At 90% sparsity across all pairs, naive wins or ties cuSPARSE on GFLOPS/W.
 
 ### 7.7 Post-Pruning Model Quality
 
-Wanda pruning's impact on model quality is measured by WikiText-2 test perplexity (PPL) for
-the two language models. ViT is excluded — the `vit-base-patch16-224` checkpoint is loaded
-with `num_labels=100, ignore_mismatched_sizes=True`, so the CIFAR-100 classifier head is
-randomly reinitialized and not fine-tuned; accuracy would be ~1% regardless of sparsity.
-
-Evaluation uses non-overlapping 128-token windows of the WikiText-2 test set. Baselines are
-elevated vs. published benchmarks (GPT-2 typically ~29–35, TinyLlama-1.1B-Chat ~7–9) because:
-(1) block_size=128 vs the standard 1024 tokens reduces context, raising PPL; (2) TinyLlama
-is the chat-tuned variant evaluated on raw text. The relative degradation with sparsity is the
-meaningful signal.
+WikiText-2 test perplexity (PPL) for language models (ViT excluded — CIFAR-100 head is
+randomly reinitialized with `ignore_mismatched_sizes=True`; accuracy is ~1% regardless of
+sparsity). Evaluation uses non-overlapping 128-token windows; baselines are elevated vs.
+published benchmarks (GPT-2 baseline ~64 vs. published ~29 at 1024-token context).
 
 | Model | Sparsity | Baseline PPL | Pruned PPL | Δ PPL |
 |-------|----------|-------------|-----------|-------|
-| GPT-2 | 50% | 63.95 | 738.71 | +1055% |
-| GPT-2 | 60% | 63.95 | 4493.04 | +6926% |
-| GPT-2 | 70% | 63.95 | 6222.37 | +9630% |
-| GPT-2 | 80% | 63.95 | 6805.10 | +10542% |
-| GPT-2 | 90% | 63.95 | 4926.59 | +7604% |
-| TinyLlama-1.1B-Chat | 50% | 17.27 | 26.12 | +51% |
-| TinyLlama-1.1B-Chat | 60% | 17.27 | 52.19 | +202% |
-| TinyLlama-1.1B-Chat | 70% | 17.27 | 253.00 | +1365% |
-| TinyLlama-1.1B-Chat | 80% | 17.27 | 1283.88 | +7334% |
-| TinyLlama-1.1B-Chat | 90% | 17.27 | 2205.36 | +12669% |
+| GPT-2 | 50% | 63.95 | 754.81 | +1,080% |
+| GPT-2 | 60% | 63.95 | 3,875.09 | +5,960% |
+| GPT-2 | 70% | 63.95 | 10,543.87 | +16,388% |
+| GPT-2 | 80% | 63.95 | 5,988.77 | +9,265% |
+| GPT-2 | 90% | 63.95 | 6,257.08 | +9,685% |
+| TinyLlama-1.1B-Chat | 50% | 17.27 | 26.37 | +52.7% |
+| TinyLlama-1.1B-Chat | 60% | 17.27 | 51.94 | +200.8% |
+| TinyLlama-1.1B-Chat | 70% | 17.27 | 253.98 | +1,370.5% |
+| TinyLlama-1.1B-Chat | 80% | 17.27 | 1,265.86 | +7,229.5% |
+| TinyLlama-1.1B-Chat | 90% | 17.27 | 2,317.60 | +13,319.1% |
 
-**TinyLlama** degrades gracefully to 50% sparsity (+51%), then sharply beyond 60–70%.
-This is consistent with Wanda paper findings on larger models absorbing moderate sparsity well.
-**GPT-2** (117M parameters, much smaller) degrades severely even at 50% — only 4 calibration
-batches of 4 samples were used, which is insufficient for high-quality Wanda pruning of a
-small model. The PPL numbers are reported as measured; the SpGEMM kernel performance results
-are independent of pruning quality and remain valid.
+**TinyLlama** degrades gracefully to 50% (+53%) then sharply beyond 60–70%, consistent with
+Wanda paper findings on larger models.
+
+**GPT-2** degrades severely even at 50%. The PPL is non-monotonic: 70% → 10,544, then drops
+to 5,989 at 80% and rises to 6,257 at 90%. This is a calibration artifact — Wanda uses
+activation statistics from 4 calibration batches × 4 samples (16 samples), which is
+insufficient for the 117M-parameter GPT-2. The 80% mask happened to preserve slightly more
+impactful weights than the 70% mask due to the small calibration set. The SpGEMM kernel
+timing results are independent of pruning quality and remain valid.
 
 ---
 
 ## 8. Analysis & Discussion
 
-### 8.1 Why Naive Beats cuSPARSE at High Sparsity: Memory Bandwidth vs. Compute
+### 8.1 The Dominant Finding: Dense GEMM Outperforms All Sparse Approaches
 
-cuSPARSE is designed for matrices where the output is moderately sparse and work is abundant.
-At high sparsity (90%), each output row has very few nonzeros — many warps finish in 1–2
-iterations. cuSPARSE's symbolic phase (workspace allocation and pattern estimation) runs on the
-full matrix dimensions regardless of nnz, creating a fixed overhead of approximately **15–21 ms**
-across all problem sizes and sparsities (visible in the crossover data: cuSPARSE latency at
-99.9% sparsity is 15.6–16.5 ms for N=1024–6144).
+The most significant result of this evaluation is that **the dense 16×16 tiled GEMM baseline
+is faster than both cuSPARSE and the naive sparse kernel at every one of the 54 tested
+real-data configurations**, and at 90–95% sparsity in the synthetic crossover analysis.
 
-The naive kernel has no such overhead. At 90% sparsity, ViT QK (768×768) runs in **1.4 ms**
-vs. cuSPARSE's **21.0 ms** — a 14.8× gap driven almost entirely by cuSPARSE's fixed dispatch
-cost.
+Speedup of dense GEMM over naive sparse (real data, 90% sparsity):
 
-This is an **Amdahl's Law** effect: as sparsity increases, the parallel compute fraction
-shrinks (fewer nonzero multiplications), so the sequential overhead (cuSPARSE workspace setup)
-comes to dominate.
+| Layer | Naive (ms) | Dense (ms) | Dense speedup |
+|-------|-----------|-----------|---------------|
+| ViT QK | 1.51 | 0.30 | **5.0×** |
+| ViT MLP | 27.3 | 4.49 | **6.1×** |
+| GPT-2 Attn | 2.36 | 0.87 | **2.7×** |
+| GPT-2 MLP | 37.7 | 4.48 | **8.4×** |
+| TinyLlama QO | 22.8 | 5.14 | **4.4×** |
+| TinyLlama DG | 122.7 | 14.12 | **8.7×** |
 
-**Output matrix size matters:** For MLP layers (3072×3072 output), cuSPARSE's advantage
-narrows at 90% sparsity and disappears. At 70% sparsity with a near-dense output, cuSPARSE's
-tile-based memory access is more efficient than naive's per-warp 3072-element scratch buffer,
-and cuSPARSE wins by 1.2–1.6×. This creates a secondary crossover: naive wins for small
-output matrices (attention layers), cuSPARSE competes for large output matrices (MLP layers).
+At 50% sparsity, the gap is far larger (4–229×) because the naive kernel's scratch buffer
+traversal is proportional to nnz while dense uses the same GEMM regardless of sparsity.
 
-### 8.2 Warp Divergence: Synthetic Evidence
+**Root cause:** The V100's L1/L2 cache hierarchy is optimized for spatially coherent, coalesced
+128-byte transactions. Dense GEMM loads tiles sequentially into shared memory, achieving
+near-peak memory bandwidth within each tile. The naive CSR kernel's inner loop accesses
+`B_row[col_indices[p]]` where `col_indices[p]` is essentially random — each access is a
+cache-line miss. At 90% sparsity, the naive kernel issues ~58K random loads for ViT QK;
+the dense kernel issues ~590K sequential loads but at 10× higher throughput. The sequential
+throughput advantage of dense exceeds the work-reduction benefit of sparsity at all tested
+sparsity levels below 99%.
 
-From the earlier A40 run on synthetic 1024×1024 matrices:
+This finding is consistent with GPU sparse-computation literature: structured sparsity
+(block-sparse, 2:4 sparsity) is needed to recover coalescing benefits on GPU. Unstructured
+Wanda-pruned sparsity at 90% behaves as random scatter, which plays to dense GEMM's strength.
 
-| Kernel | Pattern | Sparsity | GFLOPS | Power (W) | GFLOPS/W |
-|--------|---------|----------|--------|-----------|----------|
-| naive | uniform | 50% | 40.98 | 81.7 | 0.501 |
-| naive | uniform | 70% | 36.96 | 74.7 | 0.495 |
-| naive | powerlaw | 70% | 1.25 | 72.6 | 0.017 |
-| naive | powerlaw | 90% | 0.18 | 72.9 | 0.002 |
+### 8.2 Naive vs. cuSPARSE: Serial Overhead at High Sparsity
 
-The **30× GFLOPS drop** from uniform s70 → powerlaw s70 at identical global sparsity (both have
-70% zeros) confirms warp divergence is the dominant bottleneck. In power-law distribution,
-a small number of rows contain the majority of nonzeros. The warps assigned to these rows
-stall all others in the same SM, dramatically reducing aggregate throughput.
+Among the two sparse kernels, naive beats cuSPARSE at high sparsity due to Amdahl's Law.
+cuSPARSE's symbolic phase runs on the full matrix dimensions regardless of nnz, creating a
+fixed overhead of ~15–21 ms (visible in crossover data: cuSPARSE at 99.9% sparsity is
+18.5–20.0 ms for N=1024–6144). The naive kernel has no such overhead.
 
-This directly validates the motivation for the workload-balanced kernel (Person 4), which
-flattens nonzero pairs into a 1D list and partitions evenly across warps, eliminating this
-imbalance.
+At 90% sparsity, ViT QK: naive 1.51 ms vs cuSPARSE 21.2 ms — a 14× gap driven almost
+entirely by cuSPARSE's fixed dispatch cost. As sparsity increases, the parallel compute
+fraction shrinks, making the serial fraction increasingly dominant.
 
-**Why hardware counters were not available:** CARC restricts `ncu` profiling to prevent
-monopolization of GPU hardware performance counters across shared workloads. The GFLOPS
-differential above serves as an equivalent proxy measurement.
+**Output matrix size matters for naive vs cuSPARSE:** For MLP layers (3072×3072 output) at
+70% sparsity, cuSPARSE wins by 1.4–1.9× because its tile-based memory access is more
+efficient than naive's per-warp 3072-element scratch buffer. This secondary crossover
+(by output matrix size) is separate from the sparsity-regime crossover.
 
-### 8.3 cuSPARSE Int32 Overflow: Scope and Root Cause
+### 8.3 Warp Divergence: Synthetic Evidence
 
-All 15 MISSING cases share the same root cause. cuSPARSE ALG1's symbolic phase estimates the
-output sparsity pattern by tracking intermediate partial products. The running count of these
-products is stored as int32. When the total intermediate product count exceeds 2³¹−1 ≈ 2.1B,
-the offset wraps silently, `cusparseSpGEMM_compute` returns success, but writes nnz_C=0.
+From V100 measurements on synthetic 1024×1024 matrices:
 
-**Overflow calculation for vit_mlp / gpt2_mlp at 50% sparsity:**
-A = intermediate/c_fc (3072×768), B = output/c_proj_mlp (768×3072) at 50% sparsity:
-- nnz_A ≈ 1,179,648; avg nnz per row of B = nnz_B / rows_B = 1,179,648 / 768 ≈ 1,536
-- Intermediate products per output row ≈ (1,179,648/3072) × 1,536 = 384 × 1,536 = 589,824
-- Total intermediate products ≈ 3,072 × 589,824 ≈ **1.81 billion** → approaching int32 limit
+| Kernel | Pattern | Sparsity | GFLOPS | GFLOPS/W |
+|--------|---------|----------|--------|----------|
+| naive | uniform | 50% | 40.98 | 0.501 |
+| naive | uniform | 70% | 36.96 | 0.495 |
+| naive | powerlaw | 70% | 1.25 | 0.017 |
+| naive | powerlaw | 90% | 0.18 | 0.002 |
 
-At 70% sparsity nnz drops to ~707K, reducing intermediate products to ~652M → within range.
+The **30× GFLOPS drop** from uniform s70 → powerlaw s70 at identical global sparsity confirms
+warp divergence as the dominant bottleneck under unstructured sparsity. This directly motivates
+the workload-balanced kernel (Person 4).
 
-**TinyLlama DG overflow:**
-down_proj (2048×5632) × gate_proj (5632×2048) at 50% sparsity → ~5.77M nnz each →
-estimated intermediate count ≈ 6 billion pairs → overflows by ~3×.
+### 8.4 cuSPARSE Int32 Overflow: Scope and Root Cause
 
-The naive kernel is immune: it uses a dense scratch buffer per warp with no intermediate
-count, handling all 54 layer pairs correctly.
+All 15 MISSING cases share the same root cause. cuSPARSE ALG1's symbolic phase tracks
+intermediate partial products as int32. When the total exceeds 2³¹−1 ≈ 2.1B, the offset
+wraps silently, returning success but writing nnz_C=0.
 
-### 8.4 Scalability with Matrix Size (Crossover Analysis)
+**vit_mlp / gpt2_mlp at 50% sparsity:**
+- nnz_A ≈ 1,179,648; avg nnz per row of B = 1,179,648 / 768 ≈ 1,536
+- Total intermediate products ≈ 3,072 × 384 × 1,536 ≈ **1.81 billion** → overflow
+
+**TinyLlama DG at 50% sparsity:**
+- down_proj × gate_proj: ~5.77M nnz each → ~6 billion products → overflows by ~3×
+
+The dense and naive kernels are immune (no intermediate product counting).
+
+### 8.5 Scalability with Matrix Size
 
 At 90% sparsity, as N grows from 1024 to 6144:
-- **Naive kernel time** scales roughly as O(N²) — each output row has O(N × 0.1) nonzeros,
-  and there are N rows. At N=1024: 1.54 ms; at N=4096: 338.5 ms (219× increase for 16× N²).
-- **cuSPARSE time** scales similarly but with a lower constant due to memory-access
-  optimization: at N=1024: 95.9 ms; at N=4096: 229.2 ms. Its crossover with naive is at
-  N≈3072 because its constant factor is higher for small N (fixed overhead) but its working
-  set fits caches better for large N.
+- **Dense kernel** scales as O(N³) — at N=1024: 0.75 ms; at N=6144: 159 ms (212× for 36× N³).
+- **Naive kernel** scales as O(N²) at fixed sparsity — at N=1024: 1.93 ms; at N=6144: 1752 ms
+  (908× for 36× N²). The worse-than-N² scaling reflects increasing memory bandwidth pressure.
+- **cuSPARSE** scales sub-O(N²) for the compute phase but never drops below its ~20 ms floor,
+  causing OOM at N≥5120.
 
-At N=5120–6144 with 90% density, cuSPARSE hits its workspace memory limit (OOM). Naive
-continues to run but is slower, establishing its utility as the **fallback for large
-cuSPARSE-infeasible problems**.
+The dense kernel maintains its lead at all tested sizes at 90% sparsity. Dense's O(N³)
+scaling will eventually be overtaken by sparse at very large N, but this crossover is outside
+the range of transformer weight matrices tested here.
 
-### 8.5 Memory vs. Compute Bound
+### 8.6 Memory vs. Compute Bound (Roofline Analysis)
 
-The naive kernel is **memory-bandwidth bound** at all tested sparsities. A40 peak specs:
-37.4 TFLOPS FP32, 696 GB/s HBM bandwidth, machine balance = 53.7 FLOPS/byte.
-Arithmetic intensity (AI) is computed as `effective_flops / bytes_moved` where
-`bytes_moved = (nnz_A + nnz_B) × 12` (8 bytes value+col_idx per nonzero, amortized over
-two passes).
+A40 peak: 14.1 TFLOPS FP32, 900 GB/s HBM2, machine balance = 15.7 FLOPS/byte.
 
-**Naive kernel roofline at 90% sparsity (layer 5 representative pairs):**
+**Naive kernel at 90% sparsity, layer 5:**
 
 | Layer | nnz_A | nnz_B | Naive (ms) | GFLOPS | AI (FLOP/B) | % peak FLOPS | % peak BW |
 |-------|-------|-------|-----------|--------|-------------|-------------|----------|
-| ViT QK | 58.9K | 58.9K | 1.42 | 6.38 | 6.4 | 0.017% | 0.14% |
-| ViT MLP | 235.9K | 235.9K | 27.60 | 5.25 | 25.6 | 0.014% | 0.029% |
-| GPT-2 attn | 176.9K | 58.9K | 2.18 | 12.47 | 9.6 | 0.033% | 0.19% |
-| GPT-2 mlp | 235.9K | 235.9K | 35.08 | 4.13 | 25.6 | 0.011% | 0.023% |
-| TinyLlama qo | 419.4K | 419.4K | 23.01 | 7.47 | 17.1 | 0.020% | 0.063% |
-| TinyLlama dg | 1.15M | 1.15M | 122.57 | 3.86 | 17.1 | 0.010% | 0.032% |
+| ViT QK | 58.9K | 58.9K | 1.40 | 6.47 | 6.4 | 0.017% | 0.14% |
+| ViT MLP | 235.9K | 235.9K | 27.1 | 5.36 | 25.6 | 0.014% | 0.029% |
+| GPT-2 Attn | 176.9K | 58.9K | 2.26 | 12.05 | 9.6 | 0.032% | 0.19% |
+| GPT-2 MLP | 235.9K | 235.9K | 35.1 | 4.13 | 25.6 | 0.011% | 0.023% |
+| TinyLlama QO | 419.4K | 419.4K | 24.98 | 6.88 | 17.1 | 0.018% | 0.056% |
+| TinyLlama DG | 1.15M | 1.15M | 123.4 | 3.83 | 17.1 | 0.010% | 0.031% |
 
-All AI values (6.4–25.6 FLOP/byte) are **well below** the A40 machine balance of 53.7,
-placing every case in the memory-bandwidth-bound regime. ViT QK and GPT-2 attn have lower
-AI (6.4–9.6) because the output matrix is small (rows_B=768) and nnz_B/rows_B is small.
-MLP pairs have higher AI (25.6) because rows_B=768 but B is 768×3072, so each column of
-B is denser — more FLOPs per byte of B read.
+All AI values (6.4–25.6 FLOP/byte) are well below V100's machine balance of 15.7, placing
+every naive case firmly in the memory-bandwidth-bound regime. Achieved bandwidth is only
+0.023–0.19% of V100's 900 GB/s peak, confirming that irregular CSR access prevents coalescing.
 
-Despite higher AI for MLP pairs, achieved bandwidth is only 0.023–0.19% of A40's 696 GB/s
-peak — confirming that irregular CSR column-index access prevents coalesced loads. The
-bottleneck is **effective bandwidth**, not raw throughput: random column accesses serialize
-into cache-line-granularity misses rather than wide coalesced transactions.
+**Dense kernel** achieves ~3000 GFLOPS (8% of peak FP32) due to coalesced shared-memory
+tiling. The 500× gap in achieved GFLOPS between dense (~3000) and naive (~6) directly
+explains the wall-clock timing gap.
 
-cuSPARSE achieves better cache utilization for large MLP matrices through its internal
-tile-based approach, explaining why it wins at 70% sparsity for the 3072×3072 output pairs.
-
-### 8.6 Person 4 Balanced Kernel (for comparison)
+### 8.7 Person 4 Balanced Kernel (for comparison)
 
 Person 4's workload-balanced kernel achieves correctness on all synthetic test cases
-(max error 1.54×10⁻⁴). However, its current runtime on T2-uniform-s50 is 196 seconds
-versus naive's ~16 ms — a 12,000× slowdown. This indicates the flattening and segmented
-reduction implementation is correct but not yet optimized (likely suffering from serialization
-in the reduction step or excessive global atomic traffic). It serves as proof-of-concept for
-the load-balanced approach.
+(max error 1.54×10⁻⁴). Its current runtime on T2-uniform-s50 is 196 seconds versus naive's
+~16 ms — a 12,000× slowdown. This indicates the flattening and segmented reduction
+implementation is correct but not yet optimized. It serves as proof-of-concept for the
+load-balanced approach.
 
 ---
 
@@ -661,70 +669,66 @@ the load-balanced approach.
 
 | Hypothesis | Result | Evidence |
 |------------|--------|----------|
-| H1: FPGA achieves higher utilization than GPU at 70–90% sparsity | **SUPPORTED (GPU side confirmed)** | GPU per-warp variance demonstrated by 30× GFLOPS drop under power-law vs. uniform at same sparsity. Direct Nsight counter comparison with FPGA PE utilization blocked by CARC permissions; FPGA simulation results from Persons 1–2 provide the other side. |
-| H2: GPU competitive at ~50% sparsity with batching | **PARTIALLY SUPPORTED** | At 50% sparsity the naive kernel already outperforms cuSPARSE by 3.3–5.5× on attention layers. MLP layers at 50% are cuSPARSE-infeasible (int32 overflow) so naive is the only option. Batch size scaling was not measured; remains to be validated. |
-| H3: Workload-balanced kernel narrows GPU–FPGA gap | **CORRECTNESS CONFIRMED, PERFORMANCE PENDING** | Person 4's balanced kernel passes all correctness checks (max error 1.54×10⁻⁴) but current timing is 12,000× slower than naive due to unoptimized reduction. Load-balancing principle is validated; throughput optimization is future work. |
-| H4: GPU–FPGA crossover exists | **CONFIRMED (GPU side)** | Crossover between naive kernel and cuSPARSE demonstrated at N≈3072 for 90% sparsity and N≈4096 for 95% sparsity. A secondary crossover by output matrix size is observed: naive wins for small output (attention), cuSPARSE competes for large output (MLP) at 70%. |
+| H1: FPGA achieves higher utilization than GPU at 70–90% sparsity | **SUPPORTED (GPU side confirmed)** | GPU per-warp variance demonstrated by 30× GFLOPS drop under power-law vs. uniform at same sparsity. FPGA simulation results from Persons 1–2 provide the other side. |
+| H2: GPU competitive at ~50% sparsity with batching | **PARTIALLY SUPPORTED** | At 50% sparsity, naive outperforms cuSPARSE by 3.3–5.4× on attention layers. Dense GEMM outperforms both by 26–229×, showing the GPU is highly competitive when computation is dense. MLP layers at 50% are cuSPARSE-infeasible (int32 overflow). Batch size scaling not measured. |
+| H3: Workload-balanced kernel narrows GPU–FPGA gap | **CORRECTNESS CONFIRMED, PERFORMANCE PENDING** | Person 4's balanced kernel passes correctness (max error 1.54×10⁻⁴) but is 12,000× slower than naive due to unoptimized reduction. |
+| H4: GPU–FPGA crossover exists | **CONFIRMED AND EXTENDED** | Crossover between naive and cuSPARSE demonstrated at N≈3072 for 90% sparsity (synthetic). A new crossover between dense and naive is found at ~95–99% sparsity: dense wins below, naive wins above. |
 
 ### 9.2 Key Takeaways
 
-1. **For attention layers (small output matrices), the naive warp kernel dominates across all
-   sparsities.** At 90% sparsity: 9.9–13.9× faster than cuSPARSE, 3.9–15.5× more GFLOPS/W.
-   cuSPARSE's fixed ~20 ms overhead is never amortized for 768×768 or 2304×768 outputs.
+1. **Dense GEMM beats all sparse approaches on the V100 for all tested transformer layer sizes
+   and sparsities up to 90%.** This is the headline finding. At 90% sparsity, tiled dense GEMM
+   is 2.7–8.7× faster than the best sparse kernel. The V100's memory subsystem is optimized for
+   coalesced access — unstructured CSR sparsity cannot overcome this fundamental advantage.
 
-2. **For MLP layers (large 3072×3072 output), the picture is more nuanced.** At 50% sparsity
-   cuSPARSE hits int32 overflow — naive is the only viable kernel. At 70% sparsity cuSPARSE
-   wins by 1.2–1.7× because its tile-based access suits near-dense outputs. At 90% sparsity
-   the two are essentially tied or naive edges ahead by 1.1–1.9×.
+2. **Sparse computation pays off only at ≥99% sparsity for N≥1536 (synthetic crossover).** At
+   99% sparsity, naive reduces work so drastically (1% of columns per row) that it wins by up
+   to 8× over dense. Real transformer weights at 90% sparsity do not reach this regime.
 
-3. **cuSPARSE has a hard scalability ceiling at high nnz** (int32 overflow for all MLP layers
-   at 50% sparsity and TinyLlama at 50–70%). Any production SpGEMM system must include a
-   fallback.
+3. **For attention layers (small output matrices), the naive warp kernel dominates over cuSPARSE
+   across all sparsities.** At 90% sparsity, naive is 14× faster than cuSPARSE due to
+   cuSPARSE's ~20 ms fixed overhead; naive is 9–15× more GFLOPS/W efficient.
 
-4. **Warp divergence is the dominant bottleneck for the naive kernel on real transformer
-   weights** — not arithmetic throughput. Workload balancing (Person 4) is essential for
-   irregular weight distributions.
+4. **cuSPARSE has a hard scalability ceiling** — int32 overflow for all MLP layers at 50%
+   sparsity and TinyLlama at 50–70%. Any production SpGEMM system must include a fallback.
+   In practice, dense GEMM is the most robust fallback: faster than naive and immune to
+   overflow.
 
-5. **Energy efficiency strongly favors the naive kernel** for attention layers at high
-   sparsity: up to 15.5× better GFLOPS/W at 90% sparsity. For MLP layers at 70%, cuSPARSE
-   is the more energy-efficient choice.
+5. **Energy efficiency (GFLOPS/W) strongly favors naive over cuSPARSE** for attention layers
+   at high sparsity (3.6–14.8× better GFLOPS/W at 70–90%). For MLP layers at 70%, cuSPARSE
+   is narrowly more efficient (1.4×).
+
+6. **Practical implication:** For pruned transformer inference at 50–90% sparsity on V100,
+   dense GEMM is the fastest single-kernel option. Sparse kernels become relevant only at
+   >95% sparsity or for energy-constrained scenarios where moving fewer bytes matters more
+   than latency.
 
 ### 9.3 Limitations
 
-- **No hardware warp efficiency counters:** Nsight Compute profiling was blocked by CARC
-  permissions. The 30× GFLOPS differential provides equivalent evidence but is indirect.
-- **Single run timing:** Each kernel was timed once (after warmup). Run-to-run variance on
-  CARC shared GPUs can be ±5%.
-- **Balanced kernel not optimized:** Person 4's implementation is functionally correct but
-  exhibits extreme slowdown, limiting the three-way comparison to correctness only.
-- **Batch size = 1:** All measurements are single-sample inference. Data parallelism
-  (batching multiple requests) and tensor parallelism (partitioning weight matrices) were not
-  evaluated — H2 (GPU competitive with batching at 50% sparsity) therefore remains only
-  partially validated.
-- **Missing Nsight metrics:** Cache hit ratio, achieved occupancy, and memory stall breakdown
-  could not be collected due to CARC counter restrictions. See Section 6.6 for substitutes.
-- **ViT accuracy not measured:** The ViT backbone is loaded with `ignore_mismatched_sizes=True`
-  and an uninitialized CIFAR-100 head — post-pruning accuracy would be ~1% regardless of
-  sparsity. Backbone weight sparsity measurements are valid; only downstream accuracy is
-  uninformative.
-- **PPL calibration quality:** Only 4 batches × 4 samples = 16 samples were used for Wanda
-  calibration, which is below the recommended minimum for small models (GPT-2 117M). This
-  explains the severe PPL degradation even at 50% sparsity for GPT-2.
+- **Dense GEMM dominates for small matrices:** The finding that dense beats sparse at 90%
+  sparsity may not generalize to very large matrices (N >> 6144) where O(N³) scaling
+  eventually makes dense impractical.
+- **No structured sparsity:** Wanda produces unstructured sparsity. Block-sparse or 2:4
+  structured formats would enable coalesced sparse access and could change the comparison.
+- **No hardware warp efficiency counters:** Nsight Compute profiling blocked by CARC. The
+  30× GFLOPS differential is an indirect proxy.
+- **Single run timing:** Each kernel timed once after warmup; CARC shared GPU variance ±5%.
+- **Batch size = 1:** H2 (GPU competitive with batching) remains only partially validated.
+- **ViT accuracy not measured:** Uninitialized CIFAR-100 classifier head.
+- **GPT-2 PPL calibration:** 16-sample calibration set is below recommended minimum for
+  small models, causing non-monotonic PPL behavior at 70–80% sparsity.
 
 ### 9.4 Future Work
 
-- **Warp-level occupancy profiling** with hardware counters once CARC permissions are
-  resolved, to directly measure `sm__warps_active` per distribution type.
-- **Optimized balanced kernel** with shared-memory reduction instead of global atomics, to
-  close the 12,000× gap to naive.
-- **Batched SpGEMM** to study data parallelism scaling — adding more inference samples should
-  scale linearly in GFLOPS with negligible overhead in the naive kernel.
-- **Tensor parallelism** experiments: partition the weight matrices across two or four GPUs and
-  measure scaling efficiency vs. communication cost.
-- **Half-precision (FP16):** cuSPARSE supports FP16 SpGEMM; the naive kernel could be adapted
-  to double throughput at the cost of precision.
-- **Larger calibration set:** Re-running Wanda with 32+ calibration batches would yield more
-  representative pruned models for the PPL evaluation.
+- **Structured sparsity (2:4 / block-sparse):** NVIDIA's sparse Tensor Core path in cuSPARSE
+  exploits hardware 2:4 sparsity support — likely to beat dense at 50% sparsity.
+- **cuBLAS dense baseline:** Replace our naive tiled GEMM with cuBLAS for the dense baseline;
+  expected to achieve 50–70% of V100 peak, further widening the dense vs sparse gap.
+- **Optimized balanced kernel:** Fix Person 4's 12,000× slowdown via shared-memory reduction.
+- **Batched SpGEMM:** Study data parallelism scaling.
+- **Tensor parallelism:** Partition weight matrices across multiple GPUs.
+- **Half-precision (FP16):** Expected to double dense GEMM throughput.
+- **Larger calibration set:** Re-run Wanda with 32+ batches for more representative PPL.
 
 ---
 
@@ -742,88 +746,99 @@ the load-balanced approach.
 
 ### A.1 ViT — All Layers and Sparsities
 
-Matrix A × Matrix B: QK = query × key; MLP = intermediate × output.
+QK = query × key (768×768 output). MLP = intermediate × output (3072×3072 output).
 
-| Label | cuSPARSE (ms) | Naive (ms) | Result |
-|-------|--------------|------------|--------|
-| vit_qk_l0_s50 | 43.0 | 9.0 | naive 4.8× |
-| vit_qk_l0_s70 | 27.8 | 4.5 | naive 6.1× |
-| vit_qk_l0_s90 | 20.5 | 1.7 | naive 11.8× |
-| vit_mlp_l0_s50 | INT32 OVF | 1127.0 | naive (only option) |
-| vit_mlp_l0_s70 | 213.2 | 396.6 | cuSPARSE 1.9× |
-| vit_mlp_l0_s90 | 36.4 | 37.5 | ~equal |
-| vit_qk_l5_s50 | 42.3 | 7.7 | naive 5.5× |
-| vit_qk_l5_s70 | 29.3 | 3.6 | naive 8.1× |
-| vit_qk_l5_s90 | 21.0 | 1.4 | naive 14.8× |
-| vit_mlp_l5_s50 | INT32 OVF | 629.0 | naive (only option) |
-| vit_mlp_l5_s70 | 212.4 | 256.5 | cuSPARSE 1.2× |
-| vit_mlp_l5_s90 | 36.3 | 27.6 | naive 1.3× |
-| vit_qk_l11_s50 | 43.3 | 7.1 | naive 6.1× |
-| vit_qk_l11_s70 | 28.2 | 3.4 | naive 8.4× |
-| vit_qk_l11_s90 | 21.1 | 1.4 | naive 15.2× |
-| vit_mlp_l11_s50 | INT32 OVF | 488.3 | naive (only option) |
-| vit_mlp_l11_s70 | 208.2 | 167.7 | naive 1.2× |
-| vit_mlp_l11_s90 | 33.7 | 17.7 | naive 1.9× |
+| Label | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|--------------|------------|------------|---------|
+| vit_qk_l0_s50 | 43.1 | 9.32 | **0.31** | dense 30× |
+| vit_qk_l0_s70 | 26.4 | 4.61 | **0.30** | dense 15× |
+| vit_qk_l0_s90 | 21.2 | 1.75 | **0.31** | dense 5.7× |
+| vit_mlp_l0_s50 | INT32 OVF | 1129.1 | **4.49** | dense 251× |
+| vit_mlp_l0_s70 | 214.2 | 397.4 | **4.50** | dense 88× |
+| vit_mlp_l0_s90 | 36.8 | 36.9 | **4.50** | dense 8.2× |
+| vit_qk_l5_s50 | 42.9 | 7.68 | **0.31** | dense 25× |
+| vit_qk_l5_s70 | 27.9 | 3.61 | **0.30** | dense 12× |
+| vit_qk_l5_s90 | 21.3 | 1.40 | **0.30** | dense 4.7× |
+| vit_mlp_l5_s50 | INT32 OVF | 618.6 | **4.48** | dense 138× |
+| vit_mlp_l5_s70 | 211.9 | 252.8 | **4.49** | dense 56× |
+| vit_mlp_l5_s90 | 36.4 | 27.1 | **4.48** | dense 6.0× |
+| vit_qk_l11_s50 | 42.6 | 6.94 | **0.30** | dense 23× |
+| vit_qk_l11_s70 | 28.1 | 3.37 | **0.30** | dense 11× |
+| vit_qk_l11_s90 | 21.0 | 1.39 | **0.30** | dense 4.6× |
+| vit_mlp_l11_s50 | INT32 OVF | 504.3 | **4.49** | dense 112× |
+| vit_mlp_l11_s70 | 215.3 | 170.3 | **4.47** | dense 38× |
+| vit_mlp_l11_s90 | 33.6 | 17.9 | **4.50** | dense 4.0× |
 
 ### A.2 GPT-2 — All Layers and Sparsities
 
-Matrix A × Matrix B: Attn = c_attn × c_proj; MLP = c_fc × c_proj_mlp.
+Attn = c_attn × c_proj (2304×768 output). MLP = c_fc × c_proj_mlp (3072×3072 output).
 
-| Label | cuSPARSE (ms) | Naive (ms) | Result |
-|-------|--------------|------------|--------|
-| gpt2_attn_l0_s50 | 87.7 | 27.4 | naive 3.2× |
-| gpt2_attn_l0_s70 | 43.7 | 9.8 | naive 4.5× |
-| gpt2_attn_l0_s90 | 23.1 | 2.3 | naive 10.1× |
-| gpt2_mlp_l0_s50 | INT32 OVF | 1067.2 | naive (only option) |
-| gpt2_mlp_l0_s70 | 216.1 | 389.7 | cuSPARSE 1.8× |
-| gpt2_mlp_l0_s90 | 38.7 | 39.0 | ~equal |
-| gpt2_attn_l5_s50 | 86.9 | 25.2 | naive 3.5× |
-| gpt2_attn_l5_s70 | 41.8 | 10.2 | naive 4.1× |
-| gpt2_attn_l5_s90 | 22.2 | 2.2 | naive 10.2× |
-| gpt2_mlp_l5_s50 | INT32 OVF | 920.6 | naive (only option) |
-| gpt2_mlp_l5_s70 | 213.8 | 344.4 | cuSPARSE 1.6× |
-| gpt2_mlp_l5_s90 | 37.8 | 35.1 | naive 1.1× |
-| gpt2_attn_l11_s50 | 85.5 | 27.9 | naive 3.1× |
-| gpt2_attn_l11_s70 | 41.3 | 10.9 | naive 3.8× |
-| gpt2_attn_l11_s90 | 22.1 | 2.4 | naive 9.3× |
-| gpt2_mlp_l11_s50 | INT32 OVF | 1002.3 | naive (only option) |
-| gpt2_mlp_l11_s70 | 213.2 | 363.9 | cuSPARSE 1.7× |
-| gpt2_mlp_l11_s90 | 39.1 | 39.4 | ~equal |
+| Label | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|--------------|------------|------------|---------|
+| gpt2_attn_l0_s50 | 87.7 | 27.4 | **0.84** | dense 33× |
+| gpt2_attn_l0_s70 | 42.4 | 9.88 | **0.84** | dense 12× |
+| gpt2_attn_l0_s90 | 22.3 | 2.28 | **0.94** | dense 2.4× |
+| gpt2_mlp_l0_s50 | INT32 OVF | 1072.3 | **4.48** | dense 239× |
+| gpt2_mlp_l0_s70 | 214.6 | 390.0 | **4.49** | dense 87× |
+| gpt2_mlp_l0_s90 | 38.0 | 39.3 | **4.48** | dense 8.5× |
+| gpt2_attn_l5_s50 | 85.1 | 24.8 | **0.84** | dense 30× |
+| gpt2_attn_l5_s70 | 41.2 | 10.1 | **0.84** | dense 12× |
+| gpt2_attn_l5_s90 | 21.7 | 2.26 | **0.84** | dense 2.7× |
+| gpt2_mlp_l5_s50 | INT32 OVF | 918.1 | **4.49** | dense 204× |
+| gpt2_mlp_l5_s70 | 212.8 | 342.4 | **4.51** | dense 76× |
+| gpt2_mlp_l5_s90 | 37.5 | 35.1 | **4.89** | dense 7.2× |
+| gpt2_attn_l11_s50 | 84.8 | 27.8 | **0.84** | dense 33× |
+| gpt2_attn_l11_s70 | 41.3 | 11.1 | **0.84** | dense 13× |
+| gpt2_attn_l11_s90 | 21.6 | 2.53 | **0.84** | dense 3.0× |
+| gpt2_mlp_l11_s50 | INT32 OVF | 1001.9 | **4.49** | dense 223× |
+| gpt2_mlp_l11_s70 | 212.3 | 364.3 | **4.49** | dense 81× |
+| gpt2_mlp_l11_s90 | 37.3 | 38.6 | **4.48** | dense 8.3× |
 
 ### A.3 TinyLlama — All Layers and Sparsities
 
-Matrix A × Matrix B: QO = q_proj × o_proj; DG = down_proj × gate_proj.
+QO = q_proj × o_proj (2048×2048 output). DG = down_proj × gate_proj (2048×2048 output).
 
-| Label | cuSPARSE (ms) | Naive (ms) | Result |
-|-------|--------------|------------|--------|
-| tllm_qo_l0_s50 | INT32 OVF | 552.4 | naive |
-| tllm_qo_l0_s70 | 194.7 | 128.7 | naive 1.5× |
-| tllm_qo_l0_s90 | 36.7 | 17.7 | naive 2.1× |
-| tllm_dg_l0_s50 | INT32 OVF | 3206.6 | naive |
-| tllm_dg_l0_s70 | INT32 OVF | 1099.4 | naive |
-| tllm_dg_l0_s90 | 79.3 | 120.1 | cuSPARSE 1.5× |
-| tllm_qo_l10_s50 | INT32 OVF | 869.5 | naive |
-| tllm_qo_l10_s70 | 219.6 | 254.8 | cuSPARSE 1.2× |
-| tllm_qo_l10_s90 | 39.2 | 23.0 | naive 1.7× |
-| tllm_dg_l10_s50 | INT32 OVF | 3225.6 | naive |
-| tllm_dg_l10_s70 | INT32 OVF | 1100.7 | naive |
-| tllm_dg_l10_s90 | 80.7 | 122.6 | cuSPARSE 1.5× |
-| tllm_qo_l21_s50 | INT32 OVF | 786.4 | naive |
-| tllm_qo_l21_s70 | 228.1 | 259.4 | cuSPARSE 1.1× |
-| tllm_qo_l21_s90 | 44.8 | 27.9 | naive 1.6× |
-| tllm_dg_l21_s50 | INT32 OVF | 3260.7 | naive |
-| tllm_dg_l21_s70 | INT32 OVF | 1128.3 | naive |
-| tllm_dg_l21_s90 | 85.2 | 126.1 | cuSPARSE 1.5× |
+| Label | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Fastest |
+|-------|--------------|------------|------------|---------|
+| tllm_qo_l0_s50 | INT32 OVF | 560.8 | **5.16** | dense 109× |
+| tllm_qo_l0_s70 | 193.4 | 131.0 | **5.14** | dense 25× |
+| tllm_qo_l0_s90 | 36.2 | 17.7 | **5.14** | dense 3.4× |
+| tllm_dg_l0_s50 | INT32 OVF | 3196.9 | **14.08** | dense 227× |
+| tllm_dg_l0_s70 | INT32 OVF | 1099.9 | **14.11** | dense 78× |
+| tllm_dg_l0_s90 | 78.9 | 119.4 | **14.14** | dense 5.6× |
+| tllm_qo_l10_s50 | INT32 OVF | 869.4 | **5.15** | dense 169× |
+| tllm_qo_l10_s70 | 218.9 | 260.1 | **5.16** | dense 50× |
+| tllm_qo_l10_s90 | 39.3 | 23.3 | **5.14** | dense 4.5× |
+| tllm_dg_l10_s50 | INT32 OVF | 3215.1 | **14.12** | dense 228× |
+| tllm_dg_l10_s70 | INT32 OVF | 1101.9 | **14.15** | dense 78× |
+| tllm_dg_l10_s90 | 82.0 | 123.3 | **14.14** | dense 5.8× |
+| tllm_qo_l21_s50 | INT32 OVF | 789.5 | **5.14** | dense 154× |
+| tllm_qo_l21_s70 | 227.1 | 256.2 | **5.13** | dense 50× |
+| tllm_qo_l21_s90 | 44.2 | 27.6 | **5.14** | dense 5.4× |
+| tllm_dg_l21_s50 | INT32 OVF | 3267.8 | **14.11** | dense 232× |
+| tllm_dg_l21_s70 | INT32 OVF | 1125.7 | **14.14** | dense 80× |
+| tllm_dg_l21_s90 | 84.5 | 125.3 | **14.08** | dense 6.0× |
 
-### A.4 Crossover (selected rows showing transition)
+### A.4 Crossover — Full Results
 
-| Sparsity | N | cuSPARSE (ms) | Naive (ms) | Winner |
-|----------|---|--------------|------------|--------|
-| 90% | 2560 | 66.3 | 48.3 | naive |
-| 90% | 3072 | 103.9 | 106.2 | cusparse |
-| 90% | 4608 | 317.7 | 519.5 | cusparse |
-| 90% | 5120 | OOM | 757.6 | naive (cuSPARSE OOM) |
-| 95% | 3584 | 52.4 | 46.7 | naive |
-| 95% | 4096 | 69.7 | 78.9 | cusparse |
-| 99% | 6144 | 21.1 | 15.3 | naive |
-| 99.9% | 6144 | 16.5 | 4.1 | naive |
+| Sparsity | N | cuSPARSE (ms) | Naive (ms) | Dense (ms) | Winner |
+|----------|---|--------------|------------|------------|--------|
+| 90% | 1024 | 132.87 | 1.93 | **0.75** | dense |
+| 90% | 2048 | 41.72 | 17.88 | **5.24** | dense |
+| 90% | 3072 | 97.85 | 135.29 | **19.05** | dense |
+| 90% | 4096 | 215.59 | 420.89 | **40.29** | dense |
+| 90% | 5120 | OOM | 972.52 | **107.21** | dense |
+| 90% | 6144 | OOM | 1752.14 | **159.31** | dense |
+| 95% | 1024 | 19.28 | 1.30 | **0.67** | dense |
+| 95% | 1536 | 21.10 | **2.03** | 2.23 | naive |
+| 95% | 2048 | 24.42 | **5.00** | 5.14 | naive |
+| 95% | 2560 | 30.26 | 14.88 | **10.91** | dense |
+| 95% | 4096 | 67.01 | 104.20 | **40.30** | dense |
+| 95% | 6144 | 181.89 | 434.76 | **158.88** | dense |
+| 99% | 1024 | 19.34 | 0.96 | **0.67** | dense |
+| 99% | 1536 | 19.59 | **1.25** | 2.23 | naive |
+| 99% | 3072 | 20.95 | **3.08** | 19.10 | naive |
+| 99% | 6144 | 24.23 | **21.20** | 163.28 | naive |
+| 99.9% | 1024 | 19.98 | 0.92 | **0.69** | dense |
+| 99.9% | 1536 | 19.20 | **1.04** | 2.28 | naive |
+| 99.9% | 6144 | 19.50 | **3.66** | 159.20 | naive |

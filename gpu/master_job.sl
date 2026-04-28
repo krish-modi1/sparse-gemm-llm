@@ -95,7 +95,7 @@ PYEOF
 echo ""
 
 echo "=== Running crossover benchmark ==="
-echo "sparsity_pct,density,N,cusparse_ms,naive_ms,winner,cusparse_status" \
+echo "sparsity_pct,density,N,cusparse_ms,naive_ms,dense_ms,winner,cusparse_status" \
     > results/crossover_results.csv
 
 for STAG in s90 s95 s99 s999; do
@@ -108,12 +108,13 @@ for STAG in s90 s95 s99 s999; do
 
     echo ""
     echo "--- sparsity ${SPCT}% (density ${DENS}) ---"
-    printf "  %-6s  %-20s  %-20s  %s\n" "N" "cuSPARSE (ms)" "naive (ms)" "winner"
+    printf "  %-6s  %-20s  %-20s  %-20s  %s\n" "N" "cuSPARSE (ms)" "naive (ms)" "dense (ms)" "winner"
 
     for N in $(seq 1024 512 6144); do
         MAT="data/crossover/bnd_${N}_${STAG}.npz"
         NAIVE_LOG="results/crossover/naive_${N}_${STAG}.log"
         CSP_LOG="results/crossover/cusparse_${N}_${STAG}.log"
+        DENSE_LOG="results/crossover/dense_${N}_${STAG}.log"
 
         # naive (uses dense scratch; guard in kernel kills job if >512 MB)
         ./naive_kernel "$MAT" "$MAT" "results/crossover/naive_${N}_${STAG}_out.npz" \
@@ -127,21 +128,34 @@ for STAG in s90 s95 s99 s999; do
         if grep -qE "nnz=0|cuSPARSE error|INSUFFICIENT|only 32" "$CSP_LOG" 2>/dev/null; then
             CSP_MS=""
             CSP_STATUS="OOM"
-            WINNER="naive"
         else
             CSP_MS=$(grep -oP 'kernel=\K[\d.e+\-]+(?=ms)' "$CSP_LOG" | head -1 || echo "")
             CSP_STATUS="OK"
-            if [ -n "$CSP_MS" ] && [ -n "$NAIVE_MS" ]; then
-                WINNER=$(awk "BEGIN {print (($CSP_MS+0) < ($NAIVE_MS+0)) ? \"cusparse\" : \"naive\"}")
-            else
-                WINNER="unknown"
-            fi
         fi
 
-        printf "  %-6d  %-20s  %-20s  %s\n" \
-            "$N" "${CSP_MS:-OOM}ms" "${NAIVE_MS:-ERR}ms" "$WINNER"
+        # dense GEMM (OOM guard inside binary exits non-zero if >8192 MiB)
+        ./dense_kernel "$MAT" "$MAT" "results/crossover/dense_${N}_${STAG}_out.npz" \
+            > "$DENSE_LOG" 2>&1 || true
+        if grep -qE "ERROR: dense buffers" "$DENSE_LOG" 2>/dev/null; then
+            DENSE_MS=""
+        else
+            DENSE_MS=$(grep -oP 'kernel=\K[\d.e+\-]+(?=ms)' "$DENSE_LOG" | head -1 || echo "")
+        fi
 
-        echo "${SPCT},${DENS},${N},${CSP_MS},${NAIVE_MS},${WINNER},${CSP_STATUS}" \
+        # 3-way winner: lowest ms among available timings
+        WINNER=$(awk -v csp="${CSP_MS:-}" -v nv="${NAIVE_MS:-}" -v dn="${DENSE_MS:-}" '
+        BEGIN {
+            best = 1e18; winner = "unknown"
+            if (nv  != "" && nv+0  < best) { best = nv+0;  winner = "naive"    }
+            if (csp != "" && csp+0 < best) { best = csp+0; winner = "cusparse" }
+            if (dn  != "" && dn+0  < best) { best = dn+0;  winner = "dense"    }
+            print winner
+        }')
+
+        printf "  %-6d  %-20s  %-20s  %-20s  %s\n" \
+            "$N" "${CSP_MS:-OOM}ms" "${NAIVE_MS:-ERR}ms" "${DENSE_MS:-ERR}ms" "$WINNER"
+
+        echo "${SPCT},${DENS},${N},${CSP_MS},${NAIVE_MS},${DENSE_MS},${WINNER},${CSP_STATUS}" \
             >> results/crossover_results.csv
     done
 done
@@ -188,11 +202,14 @@ python3 "$PREPROC/main_extract_sparse.py" \
 echo ""
 
 # ════════════════════════════════════════════════════════════════════════════════
-# PHASE 4 — Real data SpGEMM (108 invocations)
+# PHASE 4 — Real data kernel comparison (162 invocations: 54 pairs × 3 kernels)
+#   cusparse  — cuSPARSE SpGEMM (library, exploits sparsity)
+#   naive     — warp-per-row SpGEMM (custom, exploits sparsity)
+#   dense     — tiled dense GEMM  (no sparsity exploitation, full M×K×N FLOPs)
 # Outputs: results/real_data_results.csv  results/real_data_timing.csv
 # ════════════════════════════════════════════════════════════════════════════════
 echo "╔══════════════════════════════════════════╗"
-echo "║  PHASE 4: Real data SpGEMM               ║"
+echo "║  PHASE 4: Real data kernel comparison    ║"
 echo "╚══════════════════════════════════════════╝"
 cd "$SLURM_SUBMIT_DIR"
 
@@ -202,16 +219,16 @@ rm -f results/vit_*_out.npz  results/vit_*.log \
        results/tllm_*_out.npz results/tllm_*.log \
        results/gpt2_*_out.npz results/gpt2_*.log
 
-echo "=== Preparing layer-pair references ==="
-python3 run_real_data.py --prepare
+echo "=== Preparing layer-pair references (cusparse + naive + dense) ==="
+python3 run_real_data.py --prepare --kernel cusparse naive dense
 echo ""
 
-echo "=== Running real data GPU tests (108 invocations) ==="
+echo "=== Running real data GPU tests (162 invocations: 54 pairs × 3 kernels) ==="
 bash results/run_real_tests.sh
 echo ""
 
 echo "=== Real data correctness + timing check ==="
-python3 run_real_data.py --check
+python3 run_real_data.py --check --kernel cusparse naive dense
 echo ""
 
 # ════════════════════════════════════════════════════════════════════════════════

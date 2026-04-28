@@ -26,15 +26,24 @@ matplotlib.rcParams.update({
     "legend.fontsize":  9,
 })
 
-C_NAIVE = "#1565C0"   # navy blue  — Naive (Ours)
-C_CSP   = "#E65100"   # deep orange — cuSPARSE
-C_OVF   = "#CFD8DC"   # blue-grey  — int32 OVF / OOM placeholder
+C_NAIVE  = "#1565C0"   # navy blue  — Naive (Ours)
+C_CSP    = "#E65100"   # deep orange — cuSPARSE
+C_DENSE  = "#2E7D32"   # dark green — Dense GEMM (no sparsity)
+C_OVF    = "#CFD8DC"   # blue-grey  — int32 OVF / OOM placeholder
 
+# All three kernels — used for runtime figure (fig1)
 KERNELS = [
+    ("naive",    C_NAIVE,  "Naive (Ours)"),
+    ("cusparse", C_CSP,    "cuSPARSE"),
+    ("dense",    C_DENSE,  "Dense GEMM"),
+]
+# Sparse-only — used for GFLOPS/energy figures (fig2, fig4) where dense FLOPs
+# definition (2*M*K*N) is not comparable to nnz-based sparse FLOPs
+KERNELS_SPARSE = [
     ("naive",    C_NAIVE, "Naive (Ours)"),
     ("cusparse", C_CSP,   "cuSPARSE"),
 ]
-BAR_W = 0.35
+BAR_W = 0.25   # narrower to fit 3 bars per group
 
 
 def clean_ax(ax):
@@ -44,27 +53,29 @@ def clean_ax(ax):
 
 def grouped_bars(ax, x, arrays, colors, labels, bar_w=BAR_W,
                  log_scale=False, ovf_label="OVF"):
-    """
-    Draw side-by-side bars for len(arrays) groups.
-    NaN entries on a log-scale plot show as a gray hatched placeholder bar.
-    """
+    """Draw side-by-side bars. NaN entries show as gray hatched OVF placeholder."""
     n = len(arrays)
     offsets = [(i - (n - 1) / 2) * bar_w for i in range(n)]
 
     flat = np.concatenate([a[~np.isnan(a)] for a in arrays])
-    ovf_h = float(np.nanmin(flat)) * 0.6 if len(flat) > 0 and log_scale else 0.0
+    if len(flat) > 0:
+        ovf_h = (float(np.nanmin(flat)) * 0.6 if log_scale
+                 else float(np.nanmax(flat)) * 0.08)
+    else:
+        ovf_h = 0.0
 
     for arr, color, label, offset in zip(arrays, colors, labels, offsets):
         valid = ~np.isnan(arr)
         if valid.any():
             ax.bar(x[valid] + offset, arr[valid], bar_w, color=color, label=label,
                    alpha=0.88, edgecolor="white", linewidth=0.4, zorder=3)
-        if (~valid).any() and log_scale and ovf_h > 0:
+        if (~valid).any() and ovf_h > 0:
+            txt_mult = 1.25 if log_scale else 1.12
             for xp in x[~valid]:
                 ax.bar(xp + offset, ovf_h, bar_w, color=C_OVF, hatch="///",
                        edgecolor="#90A4AE", linewidth=0.6, zorder=3,
                        label="_nolegend_")
-                ax.text(xp + offset, ovf_h * 1.25, ovf_label,
+                ax.text(xp + offset, ovf_h * txt_mult, ovf_label,
                         ha="center", va="bottom", fontsize=6.5,
                         color="#546E7A", style="italic")
 
@@ -115,7 +126,7 @@ SPARSITIES = [50, 70, 90]
 #   3 subplots (50 / 70 / 90% sparsity), log-scale y
 #   Missing cuSPARSE bars = int32 overflow → gray hatched placeholder
 # ════════════════════════════════════════════════════════════════════════════
-fig, axes = plt.subplots(1, 3, figsize=(14, 5), layout="constrained")
+fig, axes = plt.subplots(1, 3, figsize=(16, 5), layout="constrained")
 
 for ax, sp in zip(axes, SPARSITIES):
     sub = timing_avg[timing_avg["sparsity"] == sp]
@@ -140,16 +151,19 @@ for ax, sp in zip(axes, SPARSITIES):
     ax.set_xlabel("Layer  (approx. weight matrix elements)")
     ax.set_ylabel("Runtime (ms)")
     ax.set_xticks(x)
-    ax.set_xticklabels([LAYER_SHORT_SIZE[k] for k in LAYER_ORDER_SIZE], fontsize=7.5)
-    ax.legend()
+    ax.set_xticklabels([LAYER_SHORT_SIZE[k] for k in LAYER_ORDER_SIZE], fontsize=8,
+                       rotation=20, ha="right")
     ax.yaxis.grid(True, which="both", alpha=0.25, linestyle="--")
     ax.set_axisbelow(True)
     clean_ax(ax)
 
-fig.suptitle("Runtime vs. Real Transformer Layer Matrix Size — NVIDIA A40",
-             fontsize=12, fontweight="bold")
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="upper center", ncol=3, fontsize=9,
+           framealpha=0.9, bbox_to_anchor=(0.5, 1.04))
+fig.suptitle("Runtime vs. Real Transformer Layer Matrix Size — NVIDIA V100",
+             fontsize=12, fontweight="bold", y=1.10)
 fig.text(0.5, -0.03,
-         "Gray hatched bar = int32 overflow (nnz exceeds 32-bit index limit)",
+         "Gray hatched bar = cuSPARSE int32 overflow (intermediate nnz > 2.1B)  |  Dense GEMM: visits all M×K×N elements including zeros",
          ha="center", fontsize=8, color="#546E7A", style="italic")
 plt.savefig("plots/fig1_runtime_vs_size.pdf", bbox_inches="tight")
 plt.savefig("plots/fig1_runtime_vs_size.png", bbox_inches="tight", dpi=150)
@@ -158,7 +172,9 @@ print("fig1_runtime_vs_size.pdf")
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# FIG 2 — GFLOPS vs Sparsity
+# FIG 2 — GFLOPS vs Sparsity (sparse kernels only)
+#   Dense GEMM excluded: its GFLOPS = 2*M*K*N (full FLOPs), not comparable
+#   to nnz-based sparse FLOPs reported by naive/cuSPARSE.
 #   2×3 grid (one subplot per layer type), averaged across layer indices
 # ════════════════════════════════════════════════════════════════════════════
 fig, axes = plt.subplots(2, 3, figsize=(13, 7), layout="constrained")
@@ -169,7 +185,7 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
     x   = np.arange(len(SPARSITIES))
 
     arrays = []
-    for kernel, _, _ in KERNELS:
+    for kernel, _, _ in KERNELS_SPARSE:
         vals = []
         for sp in SPARSITIES:
             row = sub[(sub["kernel"] == kernel) & (sub["sparsity"] == sp)]
@@ -178,7 +194,8 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
                         else np.nan)
         arrays.append(np.array(vals, dtype=float))
 
-    grouped_bars(ax, x, arrays, [k[1] for k in KERNELS], [k[2] for k in KERNELS])
+    grouped_bars(ax, x, arrays, [k[1] for k in KERNELS_SPARSE], [k[2] for k in KERNELS_SPARSE],
+                 bar_w=0.35)
 
     ax.set_title(LAYER_LABEL[lkey])
     ax.set_xlabel("Sparsity")
@@ -192,6 +209,9 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
 
 fig.suptitle("Throughput vs. Sparsity — Averaged Across Sampled Layers",
              fontsize=12, fontweight="bold")
+fig.text(0.5, -0.02,
+         "Gray hatched bar = cuSPARSE int32 overflow (intermediate nnz > 2.1B)  |  Dense GEMM excluded: GFLOPS = 2×M×K×N, not nnz-based",
+         ha="center", fontsize=8, color="#546E7A", style="italic")
 plt.savefig("plots/fig2_gflops_vs_sparsity.pdf", bbox_inches="tight")
 plt.savefig("plots/fig2_gflops_vs_sparsity.png", bbox_inches="tight", dpi=150)
 plt.close()
@@ -274,7 +294,8 @@ print("fig3_heatmap_speedup.pdf")
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# FIG 4 — Energy Efficiency (GFLOPS/W) vs Sparsity
+# FIG 4 — Energy Efficiency (GFLOPS/W) vs Sparsity (sparse kernels only)
+#   Dense GEMM excluded: GFLOPS/W is inflated by full M*K*N FLOPs, not comparable.
 #   2×3 grid, source: power_efficiency.csv
 # ════════════════════════════════════════════════════════════════════════════
 fig, axes = plt.subplots(2, 3, figsize=(13, 7), layout="constrained")
@@ -285,7 +306,7 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
     x   = np.arange(len(SPARSITIES))
 
     arrays = []
-    for kernel, _, _ in KERNELS:
+    for kernel, _, _ in KERNELS_SPARSE:
         vals = []
         for sp in SPARSITIES:
             row = sub[(sub["kernel"] == kernel) & (sub["sparsity"] == sp)]
@@ -294,7 +315,8 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
                         else np.nan)
         arrays.append(np.array(vals, dtype=float))
 
-    grouped_bars(ax, x, arrays, [k[1] for k in KERNELS], [k[2] for k in KERNELS])
+    grouped_bars(ax, x, arrays, [k[1] for k in KERNELS_SPARSE], [k[2] for k in KERNELS_SPARSE],
+                 bar_w=0.35)
 
     ax.set_title(LAYER_LABEL[lkey])
     ax.set_xlabel("Sparsity")
@@ -308,6 +330,9 @@ for ax, lkey in zip(axes, LAYER_ORDER_2x3):
 
 fig.suptitle("Energy Efficiency vs. Sparsity — Real Pruned Transformer Layers",
              fontsize=12, fontweight="bold")
+fig.text(0.5, -0.02,
+         "Gray hatched bar = cuSPARSE int32 overflow (intermediate nnz > 2.1B)  |  Dense GEMM excluded: GFLOPS/W inflated by 2×M×K×N FLOPs",
+         ha="center", fontsize=8, color="#546E7A", style="italic")
 plt.savefig("plots/fig4_energy_efficiency.pdf", bbox_inches="tight")
 plt.savefig("plots/fig4_energy_efficiency.png", bbox_inches="tight", dpi=150)
 plt.close()
@@ -323,6 +348,8 @@ print("fig4_energy_efficiency.pdf")
 crossover = pd.read_csv("crossover_results.csv")
 crossover["cusparse_ms"] = pd.to_numeric(crossover["cusparse_ms"], errors="coerce")
 crossover["naive_ms"]    = pd.to_numeric(crossover["naive_ms"],    errors="coerce")
+crossover["dense_ms"]    = pd.to_numeric(crossover.get("dense_ms", pd.Series(dtype=float)),
+                                          errors="coerce")
 
 SPARSITIES_CO = [90.0, 95.0, 99.0, 99.9]
 
@@ -335,21 +362,32 @@ for ax, sp in zip(axes, SPARSITIES_CO):
     x         = np.arange(len(N_vals))
     naive_arr = sub["naive_ms"].values.astype(float)
     csp_arr   = sub["cusparse_ms"].values.astype(float)
+    dense_arr = sub["dense_ms"].values.astype(float) if "dense_ms" in sub.columns else np.full(len(N_vals), np.nan)
 
-    grouped_bars(ax, x, [naive_arr, csp_arr],
-                 [C_NAIVE, C_CSP], ["Naive (Ours)", "cuSPARSE"],
-                 bar_w=0.38, log_scale=True, ovf_label="OOM")
+    grouped_bars(ax, x, [naive_arr, csp_arr, dense_arr],
+                 [C_NAIVE, C_CSP, C_DENSE], ["Naive (Ours)", "cuSPARSE", "Dense GEMM"],
+                 bar_w=0.28, log_scale=True, ovf_label="OOM")
 
     ax.set_yscale("log")
 
-    # Crossover annotation (dotted line between the two N groups)
+    # Annotation 1: first N where cuSPARSE beats naive (2-way crossover)
     valid_both = ~np.isnan(naive_arr) & ~np.isnan(csp_arr)
     co_mask    = valid_both & (csp_arr < naive_arr)
     if co_mask.any():
         co_idx = int(np.argmax(co_mask))
-        ax.axvline(co_idx - 0.5, color="#78909C", linestyle=":", linewidth=1.5, zorder=2)
-        ax.text(co_idx - 0.5, 0.96, f"  crossover\n  N={N_vals[co_idx]}",
-                ha="left", va="top", fontsize=7.5, color="#546E7A", style="italic",
+        ax.axvline(co_idx - 0.5, color=C_CSP, linestyle=":", linewidth=1.2, alpha=0.6, zorder=2)
+        ax.text(co_idx - 0.5, 0.82, f"  cuSP>naive\n  N={N_vals[co_idx]}",
+                ha="left", va="top", fontsize=7, color=C_CSP, style="italic",
+                transform=ax.get_xaxis_transform())
+
+    # Annotation 2: first N where naive beats dense (sparse pays off)
+    valid_nd = ~np.isnan(naive_arr) & ~np.isnan(dense_arr)
+    nd_mask  = valid_nd & (naive_arr < dense_arr)
+    if nd_mask.any():
+        nd_idx = int(np.argmax(nd_mask))
+        ax.axvline(nd_idx - 0.5, color=C_NAIVE, linestyle="--", linewidth=1.2, alpha=0.7, zorder=2)
+        ax.text(nd_idx - 0.5, 0.96, f"  naive<dense\n  N={N_vals[nd_idx]}",
+                ha="left", va="top", fontsize=7, color=C_NAIVE, style="italic",
                 transform=ax.get_xaxis_transform())
 
     ax.set_title(f"Sparsity {sp}%")
@@ -357,15 +395,17 @@ for ax, sp in zip(axes, SPARSITIES_CO):
     ax.set_ylabel("Runtime (ms)")
     ax.set_xticks(x)
     ax.set_xticklabels([str(n) for n in N_vals], rotation=40, ha="right", fontsize=7.5)
-    ax.legend(fontsize=8)
     ax.yaxis.grid(True, which="both", alpha=0.25, linestyle="--")
     ax.set_axisbelow(True)
     clean_ax(ax)
 
-fig.suptitle("Crossover Analysis: cuSPARSE vs. Naive — Synthetic N×N Square Matrices",
-             fontsize=12, fontweight="bold")
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="upper center", ncol=3, fontsize=9,
+           framealpha=0.9, bbox_to_anchor=(0.5, 1.02))
+fig.suptitle("Crossover Analysis: cuSPARSE vs. Naive vs. Dense — Synthetic N×N Square Matrices",
+             fontsize=12, fontweight="bold", y=1.08)
 fig.text(0.5, -0.02,
-         "Gray hatched bar = cuSPARSE GPU OOM (scratch buffer > 512 MB)",
+         "Gray hatched bar = cuSPARSE GPU OOM (scratch buffer > 512 MB)  |  Dashed navy line = first N where naive beats dense  |  Orange dotted = first N where cuSPARSE beats naive",
          ha="center", fontsize=8, color="#546E7A", style="italic")
 plt.savefig("plots/fig5_crossover_analysis.pdf", bbox_inches="tight")
 plt.savefig("plots/fig5_crossover_analysis.png", bbox_inches="tight", dpi=150)
@@ -415,5 +455,6 @@ plt.savefig("plots/fig6_perplexity_degradation.pdf", bbox_inches="tight")
 plt.savefig("plots/fig6_perplexity_degradation.png", bbox_inches="tight", dpi=150)
 plt.close()
 print("fig6_perplexity_degradation.pdf")
+
 
 print("\nAll 6 figures saved to gpu/plots/")
