@@ -1,0 +1,1 @@
+Warning (10268): Verilog HDL information at pe_array.v(20): always construct contains both blocking and non-blocking assignments File: C:/Reet/College/FINAL_USC/ee451/SIGMA_cycle_accurate/SIGMA_cycle_accurate/rtl_proxy/pe_array.v Line: 20

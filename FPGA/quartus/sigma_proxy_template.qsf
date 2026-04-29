@@ -1,0 +1,15 @@
+# Quartus project template for SIGMA proxy RTL
+# Fill in FAMILY and DEVICE after confirming your Terasic board part.
+
+set_global_assignment -name TOP_LEVEL_ENTITY sigma_proxy_top
+
+# Example placeholders (replace as needed):
+# set_global_assignment -name FAMILY "Cyclone IV E"
+# set_global_assignment -name DEVICE EP4CE115F29C7
+
+set_global_assignment -name VERILOG_FILE ../rtl_proxy/dist_stub.v
+set_global_assignment -name VERILOG_FILE ../rtl_proxy/pe_array.v
+set_global_assignment -name VERILOG_FILE ../rtl_proxy/reduction_tree.v
+set_global_assignment -name VERILOG_FILE ../rtl_proxy/sigma_proxy_top.v
+
+set_global_assignment -name SDC_FILE sigma_proxy.sdc
