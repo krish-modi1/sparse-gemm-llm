@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>cuSPARSE SpGEMM Pipeline</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #ffffff; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    #__bundler_loading { position: fixed; bottom: 20px; right: 20px; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: #666; background: #fff; padding: 8px 14px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); z-index: 10000; }
+    #__bundler_thumbnail { position: fixed; inset: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #ffffff; z-index: 9999; }
+    #__bundler_thumbnail svg { width: 100%; height: 100%; object-fit: contain; }
+    #__bundler_placeholder { color: #999; font-size: 14px; }
+  </style>
+  <noscript>
+    <style>#__bundler_loading { display: none; }</style>
+    <div style="position:fixed;bottom:12px;left:12px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#999;background:rgba(255,255,255,0.9);padding:6px 12px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,0.08);z-index:10000;">
+      This page requires JavaScript to display.
+    </div>
+  </noscript>
+</head>
+<body>
+  <div id="__bundler_thumbnail">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect x="100" y="350" width="180" height="100" rx="8" fill="#1565C0"></rect>
+    <rect x="500" y="350" width="200" height="100" rx="8" fill="#E65100"></rect>
+    <rect x="900" y="350" width="200" height="100" rx="8" fill="#E65100"></rect>
+    <line x1="280" y1="400" x2="500" y2="400" stroke="#333" stroke-width="6"></line>
+    <line x1="700" y1="400" x2="900" y2="400" stroke="#333" stroke-width="6"></line>
+  </svg>
+</div>
+  <div id="__bundler_loading">Unpacking...</div>
+
+  <script>
+    
+document.addEventListener('DOMContentLoaded', async function() {
+  const loading = document.getElementById('__bundler_loading');
+  function setStatus(msg) { if (loading) loading.textContent = msg; }
+
+  // Error sink persists across replaceWith since it's on window, not the DOM.
+  window.addEventListener('error', function(e) {
+    var p = document.body || document.documentElement;
+    var d = document.getElementById('__bundler_err') || p.appendChild(document.createElement('div'));
+    d.id = '__bundler_err';
+    d.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;font:12px/1.4 ui-monospace,monospace;background:#2a1215;color:#ff8a80;padding:10px 14px;border-radius:8px;border:1px solid #5c2b2e;z-index:99999;white-space:pre-wrap;max-height:40vh;overflow:auto';
+    d.textContent = (d.textContent ? d.textContent + String.fromCharCode(10) : '') +
+      '[bundle] ' + (e.message || e.type) +
+      (e.filename ? ' (' + e.filename.slice(0, 60) + ':' + e.lineno + ')' : '');
+  }, true);
+
+  try {
+    const manifestEl = document.querySelector('script[type="__bundler/manifest"]');
+    const templateEl = document.querySelector('script[type="__bundler/template"]');
+    if (!manifestEl || !templateEl) {
+      setStatus('Error: missing bundle data');
+      console.error('[bundler] Missing script tags — manifestEl:', !!manifestEl, 'templateEl:', !!templateEl);
+      return;
+    }
+
+    const manifest = JSON.parse(manifestEl.textContent);
+    let template = JSON.parse(templateEl.textContent);
+
+    const uuids = Object.keys(manifest);
+    setStatus('Unpacking ' + uuids.length + ' assets...');
+
+    const blobUrls = {};
+    await Promise.all(uuids.map(async (uuid) => {
+      const entry = manifest[uuid];
+      try {
+        const binaryStr = atob(entry.data);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+        let finalBytes = bytes;
+        if (entry.compressed) {
+          if (typeof DecompressionStream !== 'undefined') {
+            const ds = new DecompressionStream('gzip');
+            const writer = ds.writable.getWriter();
+            const reader = ds.readable.getReader();
+            writer.write(bytes);
+            writer.close();
+            const chunks = [];
+            let totalLen = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              totalLen += value.length;
+            }
+            finalBytes = new Uint8Array(totalLen);
+            let offset = 0;
+            for (const chunk of chunks) { finalBytes.set(chunk, offset); offset += chunk.length; }
+          } else {
+            console.warn('DecompressionStream not available, asset ' + uuid + ' may not render');
+          }
+        }
+
+        blobUrls[uuid] = URL.createObjectURL(new Blob([finalBytes], { type: entry.mime }));
+      } catch (err) {
+        console.error('Failed to decode asset ' + uuid + ':', err);
+        blobUrls[uuid] = URL.createObjectURL(new Blob([], { type: entry.mime }));
+      }
+    }));
+
+    const extResEl = document.querySelector('script[type="__bundler/ext_resources"]');
+    const extResources = extResEl ? JSON.parse(extResEl.textContent) : [];
+    const resourceMap = {};
+    for (const entry of extResources) {
+      if (blobUrls[entry.uuid]) resourceMap[entry.id] = blobUrls[entry.uuid];
+    }
+
+    setStatus('Rendering...');
+    for (const uuid of uuids) template = template.split(uuid).join(blobUrls[uuid]);
+
+    // Strip integrity + crossorigin — blob URLs from a file:// document inherit
+    // a null origin, so crossorigin forces a CORS fetch that SRI then rejects.
+    // The manifest bytes are ours; SRI protects against CDN compromise, not this.
+    template = template.replace(/\s+integrity="[^"]*"/gi, '').replace(/\s+crossorigin="[^"]*"/gi, '');
+
+    const resourceScript = '<script>window.__resources = ' +
+      JSON.stringify(resourceMap).split('</' + 'script>').join('<\\/' + 'script>') +
+      ';</' + 'script>';
+    // Inject after <head> so the DOCTYPE stays first; prepending the script
+    // would push the parser into quirks mode. DOMParser always emits a <head>
+    // (synthesizing one if the source HTML omitted it) but may carry
+    // attributes through, so match the full opening tag. slice() rather than
+    // replace() keeps us clear of $-pattern substitution in resourceScript.
+    const headOpen = template.match(/<head[^>]*>/i);
+    if (headOpen) {
+      const i = headOpen.index + headOpen[0].length;
+      template = template.slice(0, i) + resourceScript + template.slice(i);
+    }
+
+    // Parse the template and swap the root element. Scripts inserted via
+    // DOMParser/replaceWith are inert per spec — re-create each with
+    // createElement so they execute, awaiting onload for src scripts to
+    // preserve ordering (React before ReactDOM before Babel before text/babel).
+    const doc = new DOMParser().parseFromString(template, 'text/html');
+    document.documentElement.replaceWith(doc.documentElement);
+    const dead = Array.from(document.scripts);
+    for (const old of dead) {
+      const s = document.createElement('script');
+      for (const a of old.attributes) s.setAttribute(a.name, a.value);
+      s.textContent = old.textContent;
+      // text/babel scripts with a src: fetch and inline. transformScriptTags
+      // does XHR against the src, but blob:null/ from a file:// origin is
+      // silently dropped. Inlining makes it a plain inline babel script,
+      // which transformScriptTags handles unconditionally.
+      if ((s.type === 'text/babel' || s.type === 'text/jsx') && s.src) {
+        const r = await fetch(s.src);
+        s.textContent = await r.text();
+        s.removeAttribute('src');
+      }
+      const p = s.src ? new Promise(function(r) { s.onload = s.onerror = r; }) : null;
+      old.replaceWith(s);
+      if (p) await p;
+    }
+    // Babel standalone auto-transforms type=text/babel on DOMContentLoaded,
+    // which fired before we swapped the document. Trigger manually if present.
+    if (window.Babel && typeof window.Babel.transformScriptTags === 'function') {
+      window.Babel.transformScriptTags();
+    }
+  } catch (err) {
+    setStatus('Error unpacking: ' + err.message);
+    console.error('Bundle unpack error:', err);
+  }
+});
+
+  </script>
+
+  <script type="__bundler/manifest">
+{}
+  </script>
+
+  <script type="__bundler/ext_resources">
+[]
+  </script>
+
+  <script type="__bundler/template">
+"<!DOCTYPE html>\n<html lang=\"en\"><head>\n<meta charset=\"UTF-8\">\n<title>cuSPARSE SpGEMM Pipeline<\u002Ftitle>\n<style>\n  body { margin: 0; padding: 16px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif; }\n  svg { display: block; margin: 0 auto; }\n<\u002Fstyle>\n<\u002Fhead>\n<body>\n\n<svg width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n      <path d=\"M0,0 L10,5 L0,10 z\" fill=\"#333333\"><\u002Fpath>\n    <\u002Fmarker>\n    <marker id=\"arrowRed\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n      <path d=\"M0,0 L10,5 L0,10 z\" fill=\"#C62828\"><\u002Fpath>\n    <\u002Fmarker>\n    <marker id=\"arrowGray\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n      <path d=\"M0,0 L10,5 L0,10 z\" fill=\"#9E9E9E\"><\u002Fpath>\n    <\u002Fmarker>\n  <\u002Fdefs>\n\n  <!-- Title -->\n  <text x=\"640\" y=\"34\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"20\" font-weight=\"700\" fill=\"#212121\">cuSPARSE SpGEMM Pipeline<\u002Ftext>\n  <text x=\"640\" y=\"54\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"12\" fill=\"#616161\">cusparseSpGEMM workflow · left-to-right<\u002Ftext>\n\n  <!-- ============ STAGE 0: Inputs ============ -->\n  <rect x=\"20\" y=\"270\" width=\"160\" height=\"44\" fill=\"#F5F5F5\" stroke=\"#1565C0\" stroke-width=\"1.6\"><\u002Frect>\n  <text x=\"100\" y=\"290\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#1565C0\">Matrix A (CSR)<\u002Ftext>\n  <text x=\"100\" y=\"306\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#616161\">row_ptr · col_idx · values<\u002Ftext>\n\n  <rect x=\"20\" y=\"346\" width=\"160\" height=\"44\" fill=\"#F5F5F5\" stroke=\"#1565C0\" stroke-width=\"1.6\"><\u002Frect>\n  <text x=\"100\" y=\"366\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#1565C0\">Matrix B (CSR)<\u002Ftext>\n  <text x=\"100\" y=\"382\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#616161\">row_ptr · col_idx · values<\u002Ftext>\n\n  <line x1=\"180\" y1=\"292\" x2=\"222\" y2=\"364\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <line x1=\"180\" y1=\"368\" x2=\"222\" y2=\"380\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n\n  <!-- ============ STAGE 1: API + Decision ============ -->\n\n  <polygon points=\"310,336 400,372 310,408 220,372\" fill=\"#FFFFFF\" stroke=\"#212121\" stroke-width=\"1.4\"><\u002Fpolygon>\n  <text x=\"310\" y=\"368\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#212121\">Inner dimension large?<\u002Ftext>\n  <text x=\"310\" y=\"384\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#424242\">cols_A × rows_B &gt; 10M<\u002Ftext>\n\n  <line x1=\"400\" y1=\"372\" x2=\"438\" y2=\"372\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <text x=\"408\" y=\"364\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#212121\">NO<\u002Ftext>\n  <text x=\"408\" y=\"388\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#616161\">ALG1<\u002Ftext>\n\n  <path d=\"M 310 336 L 310 243 L 338 243\" fill=\"none\" stroke=\"#9E9E9E\" stroke-width=\"1.4\" marker-end=\"url(#arrowGray)\"><\u002Fpath>\n  <text x=\"318\" y=\"316\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#212121\">YES<\u002Ftext>\n\n  <rect x=\"340\" y=\"218\" width=\"180\" height=\"50\" fill=\"#F5F5F5\" stroke=\"#9E9E9E\" stroke-width=\"1.4\"><\u002Frect>\n  <text x=\"430\" y=\"238\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"#424242\">ALG3<\u002Ftext>\n  <text x=\"430\" y=\"254\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#616161\">extra pre-estimation step (memory size query)<\u002Ftext>\n\n  <path d=\"M 520 243 L 540 243 L 540 320\" fill=\"none\" stroke=\"#9E9E9E\" stroke-width=\"1.4\" marker-end=\"url(#arrowGray)\"><\u002Fpath>\n\n  <!-- ============ STAGE 2: Phase 1 ============ -->\n  <rect x=\"440\" y=\"320\" width=\"240\" height=\"90\" fill=\"#E65100\" stroke=\"#BF360C\"><\u002Frect>\n  <text x=\"560\" y=\"343\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#FFFFFF\">Phase 1: workEstimation<\u002Ftext>\n  <text x=\"560\" y=\"362\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"10\" fill=\"#FFE0B2\">CPU → GPU synchronous round-trip<\u002Ftext>\n  <text x=\"560\" y=\"378\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"10\" fill=\"#FFE0B2\">Allocates workspace buffer<\u002Ftext>\n  <text x=\"560\" y=\"396\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#FFE0B2\">~15–20 ms fixed cost regardless of sparsity<\u002Ftext>\n\n  <line x1=\"640\" y1=\"305\" x2=\"640\" y2=\"318\" stroke=\"#C62828\" stroke-width=\"1\" marker-end=\"url(#arrowRed)\"><\u002Fline>\n  <text x=\"640\" y=\"298\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" font-weight=\"700\" fill=\"#C62828\">Amdahl serial fraction<\u002Ftext>\n\n  <line x1=\"680\" y1=\"365\" x2=\"718\" y2=\"365\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n\n  <!-- ============ STAGE 3: Overflow Check ============ -->\n  <polygon points=\"800,321 880,365 800,409 720,365\" fill=\"#FFFFFF\" stroke=\"#C62828\" stroke-width=\"1.6\"><\u002Fpolygon>\n  <text x=\"800\" y=\"362\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" font-weight=\"600\" fill=\"#212121\">Intermediate nnz<\u002Ftext>\n  <text x=\"800\" y=\"378\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#C62828\">&gt; 2.1 billion?<\u002Ftext>\n\n  <line x1=\"880\" y1=\"365\" x2=\"918\" y2=\"365\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <text x=\"884\" y=\"358\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#212121\">NO<\u002Ftext>\n\n  <line x1=\"800\" y1=\"321\" x2=\"800\" y2=\"270\" stroke=\"#C62828\" stroke-width=\"1.4\" marker-end=\"url(#arrowRed)\"><\u002Fline>\n  <text x=\"808\" y=\"300\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#C62828\">YES<\u002Ftext>\n\n  <rect x=\"680\" y=\"206\" width=\"240\" height=\"62\" fill=\"#FFEBEE\" stroke=\"#C62828\" stroke-width=\"1.6\"><\u002Frect>\n  <text x=\"800\" y=\"228\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#C62828\">int32 OVERFLOW<\u002Ftext>\n  <text x=\"800\" y=\"244\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"10\" fill=\"#C62828\">returns SUCCESS but nnz_C = 0<\u002Ftext>\n  <text x=\"800\" y=\"260\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"10\" font-style=\"italic\" fill=\"#C62828\">(silent failure)<\u002Ftext>\n\n  <!-- ============ STAGE 4: Phase 2 ============ -->\n  <rect x=\"920\" y=\"325\" width=\"160\" height=\"80\" fill=\"#E65100\" stroke=\"#BF360C\"><\u002Frect>\n  <text x=\"1000\" y=\"346\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#FFFFFF\">Phase 2: compute<\u002Ftext>\n  <text x=\"1000\" y=\"364\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#FFE0B2\">(a) Symbolic — predict<\u002Ftext>\n  <text x=\"1000\" y=\"376\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#FFE0B2\">output sparsity (hash-based)<\u002Ftext>\n  <text x=\"1000\" y=\"392\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#FFE0B2\">(b) Numeric — compute values<\u002Ftext>\n\n  <line x1=\"1080\" y1=\"365\" x2=\"1108\" y2=\"365\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n\n  <!-- ============ STAGE 5: Phase 3 ============ -->\n  <rect x=\"1110\" y=\"335\" width=\"140\" height=\"60\" fill=\"#E65100\" stroke=\"#BF360C\"><\u002Frect>\n  <text x=\"1180\" y=\"356\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#FFFFFF\">Phase 3: copy<\u002Ftext>\n  <text x=\"1180\" y=\"376\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#FFE0B2\">Finalize CSR output<\u002Ftext>\n  <text x=\"1180\" y=\"388\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"9\" fill=\"#FFE0B2\">into user buffers<\u002Ftext>\n\n  <path d=\"M 1180 395 L 1180 440\" fill=\"none\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fpath>\n\n  <!-- ============ STAGE 6: Output ============ -->\n  <rect x=\"1080\" y=\"444\" width=\"200\" height=\"50\" fill=\"#F5F5F5\" stroke=\"#1565C0\" stroke-width=\"1.6\"><\u002Frect>\n  <text x=\"1180\" y=\"466\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#1565C0\">Matrix C (CSR)<\u002Ftext>\n  <text x=\"1180\" y=\"482\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"10\" fill=\"#424242\">row_ptr · col_idx · values<\u002Ftext>\n\n  <!-- ============ TOP BRACE over Phases 1–3 ============ -->\n  <path d=\"M 440 178\n           Q 440 168 450 168\n           L 840 168\n           Q 850 168 850 158\n           Q 850 168 860 168\n           L 1240 168\n           Q 1250 168 1250 178\" fill=\"none\" stroke=\"#424242\" stroke-width=\"1.4\"><\u002Fpath>\n  <text x=\"850\" y=\"152\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"13\" font-weight=\"700\" fill=\"#212121\">cusparseSpGEMM<\u002Ftext>\n  <text x=\"850\" y=\"136\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"10\" fill=\"#616161\">All 3 phases run even if Phase 2 work is tiny<\u002Ftext>\n\n  <!-- ============ FOOTER TABLE ============ -->\n  <g transform=\"translate(80, 540)\">\n    <rect x=\"0\" y=\"0\" width=\"300\" height=\"32\" fill=\"#FAFAFA\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"300\" y=\"0\" width=\"400\" height=\"32\" fill=\"#FFF3E0\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"700\" y=\"0\" width=\"400\" height=\"32\" fill=\"#FFF3E0\" stroke=\"#BDBDBD\"><\u002Frect>\n    <text x=\"500\" y=\"20\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#E65100\">ALG1<\u002Ftext>\n    <text x=\"900\" y=\"20\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#E65100\">ALG3<\u002Ftext>\n\n    <rect x=\"0\" y=\"32\" width=\"300\" height=\"40\" fill=\"#FAFAFA\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"300\" y=\"32\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"700\" y=\"32\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <text x=\"14\" y=\"56\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#212121\">Use case<\u002Ftext>\n    <text x=\"314\" y=\"56\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">Default<\u002Ftext>\n    <text x=\"714\" y=\"56\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">Large inner dim (e.g. TinyLlama DG)<\u002Ftext>\n\n    <rect x=\"0\" y=\"72\" width=\"300\" height=\"40\" fill=\"#FAFAFA\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"300\" y=\"72\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"700\" y=\"72\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <text x=\"14\" y=\"96\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#212121\">OVF at 50% sparsity<\u002Ftext>\n    <text x=\"314\" y=\"96\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#C62828\">ViT/GPT-2 MLP, TinyLlama QO<\u002Ftext>\n    <text x=\"714\" y=\"96\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#C62828\">TinyLlama DG at ≤70%<\u002Ftext>\n\n    <rect x=\"0\" y=\"112\" width=\"300\" height=\"40\" fill=\"#FAFAFA\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"300\" y=\"112\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <rect x=\"700\" y=\"112\" width=\"400\" height=\"40\" fill=\"#FFFFFF\" stroke=\"#BDBDBD\"><\u002Frect>\n    <text x=\"14\" y=\"136\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#212121\">Fixed overhead<\u002Ftext>\n    <text x=\"314\" y=\"136\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">~15–20 ms workEstimation<\u002Ftext>\n    <text x=\"714\" y=\"136\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">Same + extra pre-estimation step<\u002Ftext>\n  <\u002Fg>\n<\u002Fsvg>\n\n\n<\u002Fbody><\u002Fhtml>"
+  </script>
+</body>
+</html>
