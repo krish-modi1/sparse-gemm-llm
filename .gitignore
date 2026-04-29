@@ -5,16 +5,28 @@ local/
 # Testing archive (large data, logs, superseded scripts)
 gpu_testing/
 
-# Compiled CUDA binaries
+# Compiled CUDA binaries and SLURM logs
 gpu/*.o
 gpu/gpu_baseline
 gpu/naive_kernel
+gpu/warp_row_kernel
+gpu/dense_kernel
 gpu/env_check
+gpu/*.err
+gpu/*.out
+
+# Balanced kernel test outputs
+gpu_reduction/results/
 
 # Generated data and results (re-created on CARC each run)
 gpu/data/
 gpu/results/
 gpu/profile/
+
+# Report, plots, and CSVs (submitted separately, not part of repo)
+gpu/*.csv
+gpu/plots/
+gpu_reduction/*.csv
 
 # Python cache
 __pycache__/
