@@ -21,6 +21,8 @@ Sparse x sparse matrix multiplication (SpGEMM) on real pruned transformer weight
 
 ![Speedup heatmap](gpu/plots/fig3_heatmap_speedup.png)
 
+Cells marked OVF are the 15 cuSPARSE runs that failed with explicit out-of-memory or INSUFFICIENT_RESOURCES errors (see Correctness); the label comes from the original plotting script.
+
 **Throughput vs sparsity.** GFLOPS per kernel, averaged across sampled layers.
 
 ![GFLOPS vs sparsity](gpu/plots/fig2_gflops_vs_sparsity.png)
@@ -81,9 +83,9 @@ Standalone HTML versions of these diagrams are in [gpu/plots/](gpu/plots/).
 
 ## FPGA: SIGMA-style dataflow vs systolic array
 
-[FPGA/](FPGA/) contains a cycle-level Python simulator of the SIGMA sparse accelerator (Qin et al., HPCA 2020) and a weight-stationary systolic baseline configured with the same 16,384-PE budget (128x128, 256x64 and 512x32 arrays). For example, on the 5-layer MLP sweep (`FPGA/mlp_balanced_no_contention.csv`, activation sparsity 0.5), SIGMA's mean speedup over the 128x128 systolic array rises from 0.80x at 0% weight sparsity to 23.6x at 90%. The simulator also covers scheduling-policy ablations (`contiguous_n` vs `balanced_k_density`) and contention sensitivity.
+[FPGA/](FPGA/) contains a cycle-level Python simulator of the SIGMA sparse accelerator (Qin et al., HPCA 2020) and a weight-stationary systolic baseline configured with the same 16,384-PE budget (128x128, 256x64 and 512x32 arrays). Speedups are ratios of cycle counts from this cycle-level simulator, not hardware measurements. For example, on the 5-layer MLP sweep (`FPGA/mlp_balanced_no_contention.csv`, activation sparsity 0.5), SIGMA's mean speedup over the 128x128 systolic array rises from 0.80x at 0% weight sparsity to 23.6x at 90%. The simulator also covers scheduling-policy ablations (`contiguous_n` vs `balanced_k_density`) and contention sensitivity.
 
-A proxy of the SIGMA compute and reduction RTL ([FPGA/rtl_proxy/](FPGA/rtl_proxy/)) was synthesized in Quartus for Cyclone IV E with a 100 MHz constraint. The kept timing report (`output_files/sigma_proxy_top.sta.rpt`) shows a slow-corner (85 C) Fmax of 136.26 MHz and +2.661 ns setup slack. There is also a Vivado flow in [FPGA/vivado/](FPGA/vivado/).
+Separately, a scoped proxy RTL datapath ([FPGA/rtl_proxy/](FPGA/rtl_proxy/): PE array, reduction tree, memory buffers and a distribution stub; not a full accelerator) was synthesized in Quartus for Cyclone IV E with a 100 MHz constraint. The kept timing report (`output_files/sigma_proxy_top.sta.rpt`) shows a slow-corner (85 C) Fmax of 136.26 MHz and +2.661 ns setup slack for that proxy datapath. There is also a Vivado flow in [FPGA/vivado/](FPGA/vivado/).
 
 Details: [FPGA/readme.md](FPGA/readme.md) and [FPGA/FPGA_RESULTS.md](FPGA/FPGA_RESULTS.md).
 
