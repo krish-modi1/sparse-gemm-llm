@@ -16,7 +16,7 @@ Sparse x sparse matrix multiplication (SpGEMM) on real pruned transformer weight
 - **Cache-resident, coalesced access:** the smaller layers fit in the V100's 6 MB L2 (ViT QK is 768 x 768 fp32 = 2.4 MB), and the dense kernel reads B stride-1 across a warp. It sustained 1,663–1,946 GFLOPS across all 54 real runs.
 - **Latency-bound sparse access:** indirect CSR lookups hold warp-row to 1.9–12.4 GFLOPS at 90% sparsity, under 0.1% of the 14.1 TFLOPS FP32 peak. Per the report, that is only 0.11–0.91% of the 900 GB/s peak bandwidth.
 - **Warp divergence on skewed rows:** one warp per row stalls on the longest rows. Per the report, warp-row fell from 36.96 GFLOPS on uniform to 1.25 GFLOPS on power-law 1024 x 1024 matrices at the same 70% sparsity (30x).
-- **cuSPARSE fixed overhead:** its three synchronous phases (work estimation, compute, copy) cost about 20 ms per call. It never ran below 19.17 ms in the crossover sweep, even at 99.9% sparsity where warp-row took about 1 ms.
+- **cuSPARSE fixed overhead:** Per the report, cuSPARSE adds a fixed ~15–21 ms per call; consistent with that, it never ran below 19.17 ms in the crossover sweep, even at 99.9% sparsity where warp-row took about 1 ms.
 
 ## Figures
 
