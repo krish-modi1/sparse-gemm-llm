@@ -1,0 +1,11 @@
+model,pruning,sparsity,baseline_ppl,pruned_ppl,delta_ppl_pct
+tinyllama,wanda,0.5,17.27,26.02,50.7
+tinyllama,wanda,0.6,17.27,53.57,210.2
+tinyllama,wanda,0.7,17.27,249.86,1346.7
+tinyllama,wanda,0.8,17.27,1215.68,6938.9
+tinyllama,wanda,0.9,17.27,2442.45,14042.0
+gpt2,wanda,0.5,63.95,756.44,1082.9
+gpt2,wanda,0.6,63.95,3874.08,5958.2
+gpt2,wanda,0.7,63.95,5620.28,8688.8
+gpt2,wanda,0.8,63.95,6524.38,10102.6
+gpt2,wanda,0.9,63.95,5126.03,7915.9

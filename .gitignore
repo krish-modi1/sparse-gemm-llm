@@ -23,7 +23,7 @@ gpu/data/
 gpu/results/
 gpu/profile/
 
-# Report, plots, and CSVs (submitted separately, not part of repo)
+# Results are committed below; regenerated outputs are ignored.
 gpu/*.csv
 gpu/plots/
 gpu_reduction/*.csv
