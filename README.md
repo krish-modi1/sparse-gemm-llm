@@ -7,9 +7,16 @@ Sparse x sparse matrix multiplication (SpGEMM) on real pruned transformer weight
 
 ## Headline finding
 
-- **GPU:** on real Wanda-pruned layer pairs from ViT-B/16, GPT-2 and TinyLlama-1.1B at 50%, 70% and 90% sparsity, a non-tiled dense GEMM was the fastest kernel in all 54 configurations on a V100. It beat cuSPARSE, a custom warp-per-row SpGEMM and a balanced segmented-reduction kernel.
+- **GPU:** On real Wanda-pruned layer pairs from ViT-B/16, GPT-2 and TinyLlama-1.1B at 50%, 70% and 90% sparsity, a non-tiled dense GEMM was the fastest kernel in all 54 configurations on a V100. The balanced kernel was run on 39 of them and lost every one; cuSPARSE failed on 15 (see Correctness).
 - **Where sparse wins:** sparse kernels only won on synthetic random matrices at 95% sparsity or higher. At 90% synthetic sparsity, dense won at every size from N = 1024 to 6144.
 - **FPGA:** a cycle-level SIGMA-style dataflow model beat a weight-stationary systolic array with the same PE budget (16,384 PEs), and its advantage grew as weight sparsity increased.
+
+## Why dense wins
+
+- **Cache-resident, coalesced access:** the smaller layers fit in the V100's 6 MB L2 (ViT QK is 768 x 768 fp32 = 2.4 MB), and the dense kernel reads B stride-1 across a warp. It sustained 1,663–1,946 GFLOPS across all 54 real runs.
+- **Latency-bound sparse access:** indirect CSR lookups hold warp-row to 1.9–12.4 GFLOPS at 90% sparsity, under 0.1% of the 14.1 TFLOPS FP32 peak. Per the report, that is only 0.11–0.91% of the 900 GB/s peak bandwidth.
+- **Warp divergence on skewed rows:** one warp per row stalls on the longest rows. Per the report, warp-row fell from 36.96 GFLOPS on uniform to 1.25 GFLOPS on power-law 1024 x 1024 matrices at the same 70% sparsity (30x).
+- **cuSPARSE fixed overhead:** its three synchronous phases (work estimation, compute, copy) cost about 20 ms per call. It never ran below 19.17 ms in the crossover sweep, even at 99.9% sparsity where warp-row took about 1 ms.
 
 ## Figures
 
@@ -130,6 +137,7 @@ Binaries and matrices were generated per job on USC CARC and are not committed. 
 - The dense kernel is deliberately non-tiled.
 - Balanced kernel times exclude its CPU-side product generation and sort.
 - Unstructured sparsity only; 2:4 structured sparsity with cuSPARSELt is future work.
+- Each configuration was timed once (no repeated trials), so results carry run-to-run variance that isn't quantified.
 
 ## Data files
 
