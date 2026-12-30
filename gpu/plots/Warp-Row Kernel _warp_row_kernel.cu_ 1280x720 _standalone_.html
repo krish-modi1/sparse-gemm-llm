@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Warp-Row Kernel (warp_row_kernel.cu)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #ffffff; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    #__bundler_loading { position: fixed; bottom: 20px; right: 20px; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: #666; background: #fff; padding: 8px 14px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); z-index: 10000; }
+    #__bundler_thumbnail { position: fixed; inset: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #ffffff; z-index: 9999; }
+    #__bundler_thumbnail svg { width: 100%; height: 100%; object-fit: contain; }
+    #__bundler_placeholder { color: #999; font-size: 14px; }
+  </style>
+  <noscript>
+    <style>#__bundler_loading { display: none; }</style>
+    <div style="position:fixed;bottom:12px;left:12px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#999;background:rgba(255,255,255,0.9);padding:6px 12px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,0.08);z-index:10000;">
+      This page requires JavaScript to display.
+    </div>
+  </noscript>
+</head>
+<body>
+  <div id="__bundler_thumbnail">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect x="200" y="200" width="60" height="60" fill="#1565C0"></rect>
+    <rect x="270" y="200" width="60" height="60" fill="#9E9E9E"></rect>
+    <rect x="340" y="200" width="60" height="60" fill="#1565C0"></rect>
+    <rect x="200" y="270" width="60" height="60" fill="#9E9E9E"></rect>
+    <rect x="270" y="270" width="60" height="60" fill="#1565C0"></rect>
+    <rect x="340" y="270" width="60" height="60" fill="#9E9E9E"></rect>
+    <rect x="600" y="220" width="400" height="80" rx="6" fill="#E65100"></rect>
+    <line x1="500" y1="260" x2="600" y2="260" stroke="#333" stroke-width="6"></line>
+  </svg>
+</div>
+  <div id="__bundler_loading">Unpacking...</div>
+
+  <script>
+    
+document.addEventListener('DOMContentLoaded', async function() {
+  const loading = document.getElementById('__bundler_loading');
+  function setStatus(msg) { if (loading) loading.textContent = msg; }
+
+  // Error sink persists across replaceWith since it's on window, not the DOM.
+  window.addEventListener('error', function(e) {
+    var p = document.body || document.documentElement;
+    var d = document.getElementById('__bundler_err') || p.appendChild(document.createElement('div'));
+    d.id = '__bundler_err';
+    d.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;font:12px/1.4 ui-monospace,monospace;background:#2a1215;color:#ff8a80;padding:10px 14px;border-radius:8px;border:1px solid #5c2b2e;z-index:99999;white-space:pre-wrap;max-height:40vh;overflow:auto';
+    d.textContent = (d.textContent ? d.textContent + String.fromCharCode(10) : '') +
+      '[bundle] ' + (e.message || e.type) +
+      (e.filename ? ' (' + e.filename.slice(0, 60) + ':' + e.lineno + ')' : '');
+  }, true);
+
+  try {
+    const manifestEl = document.querySelector('script[type="__bundler/manifest"]');
+    const templateEl = document.querySelector('script[type="__bundler/template"]');
+    if (!manifestEl || !templateEl) {
+      setStatus('Error: missing bundle data');
+      console.error('[bundler] Missing script tags — manifestEl:', !!manifestEl, 'templateEl:', !!templateEl);
+      return;
+    }
+
+    const manifest = JSON.parse(manifestEl.textContent);
+    let template = JSON.parse(templateEl.textContent);
+
+    const uuids = Object.keys(manifest);
+    setStatus('Unpacking ' + uuids.length + ' assets...');
+
+    const blobUrls = {};
+    await Promise.all(uuids.map(async (uuid) => {
+      const entry = manifest[uuid];
+      try {
+        const binaryStr = atob(entry.data);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+        let finalBytes = bytes;
+        if (entry.compressed) {
+          if (typeof DecompressionStream !== 'undefined') {
+            const ds = new DecompressionStream('gzip');
+            const writer = ds.writable.getWriter();
+            const reader = ds.readable.getReader();
+            writer.write(bytes);
+            writer.close();
+            const chunks = [];
+            let totalLen = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              totalLen += value.length;
+            }
+            finalBytes = new Uint8Array(totalLen);
+            let offset = 0;
+            for (const chunk of chunks) { finalBytes.set(chunk, offset); offset += chunk.length; }
+          } else {
+            console.warn('DecompressionStream not available, asset ' + uuid + ' may not render');
+          }
+        }
+
+        blobUrls[uuid] = URL.createObjectURL(new Blob([finalBytes], { type: entry.mime }));
+      } catch (err) {
+        console.error('Failed to decode asset ' + uuid + ':', err);
+        blobUrls[uuid] = URL.createObjectURL(new Blob([], { type: entry.mime }));
+      }
+    }));
+
+    const extResEl = document.querySelector('script[type="__bundler/ext_resources"]');
+    const extResources = extResEl ? JSON.parse(extResEl.textContent) : [];
+    const resourceMap = {};
+    for (const entry of extResources) {
+      if (blobUrls[entry.uuid]) resourceMap[entry.id] = blobUrls[entry.uuid];
+    }
+
+    setStatus('Rendering...');
+    for (const uuid of uuids) template = template.split(uuid).join(blobUrls[uuid]);
+
+    // Strip integrity + crossorigin — blob URLs from a file:// document inherit
+    // a null origin, so crossorigin forces a CORS fetch that SRI then rejects.
+    // The manifest bytes are ours; SRI protects against CDN compromise, not this.
+    template = template.replace(/\s+integrity="[^"]*"/gi, '').replace(/\s+crossorigin="[^"]*"/gi, '');
+
+    const resourceScript = '<script>window.__resources = ' +
+      JSON.stringify(resourceMap).split('</' + 'script>').join('<\\/' + 'script>') +
+      ';</' + 'script>';
+    // Inject after <head> so the DOCTYPE stays first; prepending the script
+    // would push the parser into quirks mode. DOMParser always emits a <head>
+    // (synthesizing one if the source HTML omitted it) but may carry
+    // attributes through, so match the full opening tag. slice() rather than
+    // replace() keeps us clear of $-pattern substitution in resourceScript.
+    const headOpen = template.match(/<head[^>]*>/i);
+    if (headOpen) {
+      const i = headOpen.index + headOpen[0].length;
+      template = template.slice(0, i) + resourceScript + template.slice(i);
+    }
+
+    // Parse the template and swap the root element. Scripts inserted via
+    // DOMParser/replaceWith are inert per spec — re-create each with
+    // createElement so they execute, awaiting onload for src scripts to
+    // preserve ordering (React before ReactDOM before Babel before text/babel).
+    const doc = new DOMParser().parseFromString(template, 'text/html');
+    document.documentElement.replaceWith(doc.documentElement);
+    const dead = Array.from(document.scripts);
+    for (const old of dead) {
+      const s = document.createElement('script');
+      for (const a of old.attributes) s.setAttribute(a.name, a.value);
+      s.textContent = old.textContent;
+      // text/babel scripts with a src: fetch and inline. transformScriptTags
+      // does XHR against the src, but blob:null/ from a file:// origin is
+      // silently dropped. Inlining makes it a plain inline babel script,
+      // which transformScriptTags handles unconditionally.
+      if ((s.type === 'text/babel' || s.type === 'text/jsx') && s.src) {
+        const r = await fetch(s.src);
+        s.textContent = await r.text();
+        s.removeAttribute('src');
+      }
+      const p = s.src ? new Promise(function(r) { s.onload = s.onerror = r; }) : null;
+      old.replaceWith(s);
+      if (p) await p;
+    }
+    // Babel standalone auto-transforms type=text/babel on DOMContentLoaded,
+    // which fired before we swapped the document. Trigger manually if present.
+    if (window.Babel && typeof window.Babel.transformScriptTags === 'function') {
+      window.Babel.transformScriptTags();
+    }
+  } catch (err) {
+    setStatus('Error unpacking: ' + err.message);
+    console.error('Bundle unpack error:', err);
+  }
+});
+
+  </script>
+
+  <script type="__bundler/manifest">
+{}
+  </script>
+
+  <script type="__bundler/ext_resources">
+[]
+  </script>
+
+  <script type="__bundler/template">
+"<!DOCTYPE html>\n<html lang=\"en\"><head>\n<meta charset=\"UTF-8\">\n<title>Warp-Row Kernel (warp_row_kernel.cu)<\u002Ftitle>\n<style>\n  body { margin: 0; padding: 16px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif; }\n  svg { display: block; margin: 0 auto; }\n<\u002Fstyle>\n<\u002Fhead>\n<body>\n\n<svg width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n      <path d=\"M0,0 L10,5 L0,10 z\" fill=\"#333333\"><\u002Fpath>\n    <\u002Fmarker>\n    <marker id=\"arrowOrange\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n      <path d=\"M0,0 L10,5 L0,10 z\" fill=\"#E65100\"><\u002Fpath>\n    <\u002Fmarker>\n  <\u002Fdefs>\n\n  <!-- Title -->\n  <text x=\"640\" y=\"34\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"20\" font-weight=\"700\" fill=\"#212121\">Warp-Row Kernel (warp_row_kernel.cu)<\u002Ftext>\n  <text x=\"640\" y=\"56\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"12\" fill=\"#616161\">CUDA SpGEMM · one warp per output row of C = A · B<\u002Ftext>\n\n  <!-- ======= LEFT: Sparse Matrix A ======= -->\n  <text x=\"130\" y=\"82\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#212121\">Sparse Matrix A (CSR)<\u002Ftext>\n\n  <!-- nnz row labels -->\n  <text x=\"50\" y=\"105\" text-anchor=\"end\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">1 nnz<\u002Ftext>\n  <text x=\"50\" y=\"125\" text-anchor=\"end\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">3 nnz<\u002Ftext>\n  <text x=\"50\" y=\"145\" text-anchor=\"end\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">1 nnz<\u002Ftext>\n  <text x=\"50\" y=\"165\" text-anchor=\"end\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">4 nnz<\u002Ftext>\n  <text x=\"50\" y=\"185\" text-anchor=\"end\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">1 nnz<\u002Ftext>\n\n  <!-- 5x5 grid: cell 30x20, origin (60,90) -->\n  <!-- row 0: nz at c2 -->\n  <rect x=\"60\" y=\"90\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"90\" y=\"90\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"120\" y=\"90\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"150\" y=\"90\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"180\" y=\"90\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <!-- row 1: c0,c2,c4 -->\n  <rect x=\"60\" y=\"110\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"90\" y=\"110\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"120\" y=\"110\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"150\" y=\"110\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"180\" y=\"110\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <!-- row 2: c1 -->\n  <rect x=\"60\" y=\"130\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"90\" y=\"130\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"120\" y=\"130\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"150\" y=\"130\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"180\" y=\"130\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <!-- row 3: c0,c1,c2,c4 -->\n  <rect x=\"60\" y=\"150\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"90\" y=\"150\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"120\" y=\"150\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"150\" y=\"150\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"180\" y=\"150\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <!-- row 4: c3 -->\n  <rect x=\"60\" y=\"170\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"90\" y=\"170\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"120\" y=\"170\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"150\" y=\"170\" width=\"30\" height=\"20\" fill=\"#1565C0\" stroke=\"#ffffff\"><\u002Frect>\n  <rect x=\"180\" y=\"170\" width=\"30\" height=\"20\" fill=\"#ffffff\" stroke=\"#9E9E9E\"><\u002Frect>\n\n  <!-- column labels below -->\n  <text x=\"75\" y=\"208\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#9E9E9E\">c0<\u002Ftext>\n  <text x=\"105\" y=\"208\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#9E9E9E\">c1<\u002Ftext>\n  <text x=\"135\" y=\"208\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#9E9E9E\">c2<\u002Ftext>\n  <text x=\"165\" y=\"208\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#9E9E9E\">c3<\u002Ftext>\n  <text x=\"195\" y=\"208\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#9E9E9E\">c4<\u002Ftext>\n\n  <!-- ======= MIDDLE: Warps ======= -->\n  <text x=\"480\" y=\"70\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#212121\">Warp Execution (32 lanes / warp)<\u002Ftext>\n\n  <!-- Arrows from A rows to warp boxes -->\n  <line x1=\"215\" y1=\"100\" x2=\"298\" y2=\"100\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <line x1=\"215\" y1=\"120\" x2=\"298\" y2=\"125\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <line x1=\"215\" y1=\"140\" x2=\"298\" y2=\"155\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <line x1=\"215\" y1=\"160\" x2=\"298\" y2=\"185\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <line x1=\"215\" y1=\"180\" x2=\"298\" y2=\"215\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n\n  <!-- W0: 1 active -->\n  <rect x=\"300\" y=\"85\" width=\"360\" height=\"30\" fill=\"#F5F5F5\" stroke=\"#BDBDBD\"><\u002Frect>\n  <text x=\"308\" y=\"103\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">W0<\u002Ftext>\n  <rect x=\"338\" y=\"93\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"354\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"370\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"386\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"402\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"418\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"434\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"450\" y=\"93\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <text x=\"478\" y=\"104\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#616161\">…<\u002Ftext>\n  <text x=\"652\" y=\"104\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#9E9E9E\">31 idle<\u002Ftext>\n\n  <!-- W1: 3 active -->\n  <rect x=\"300\" y=\"115\" width=\"360\" height=\"30\" fill=\"#F5F5F5\" stroke=\"#BDBDBD\"><\u002Frect>\n  <text x=\"308\" y=\"133\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">W1<\u002Ftext>\n  <rect x=\"338\" y=\"123\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"354\" y=\"123\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"370\" y=\"123\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"386\" y=\"123\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"402\" y=\"123\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"418\" y=\"123\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"434\" y=\"123\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"450\" y=\"123\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <text x=\"478\" y=\"134\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#616161\">…<\u002Ftext>\n  <text x=\"652\" y=\"134\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#9E9E9E\">29 idle<\u002Ftext>\n\n  <!-- W2: 1 active -->\n  <rect x=\"300\" y=\"145\" width=\"360\" height=\"30\" fill=\"#F5F5F5\" stroke=\"#BDBDBD\"><\u002Frect>\n  <text x=\"308\" y=\"163\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">W2<\u002Ftext>\n  <rect x=\"338\" y=\"153\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"354\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"370\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"386\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"402\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"418\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"434\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"450\" y=\"153\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <text x=\"478\" y=\"164\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#616161\">…<\u002Ftext>\n  <text x=\"652\" y=\"164\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#9E9E9E\">31 idle<\u002Ftext>\n\n  <!-- W3: All active -->\n  <rect x=\"300\" y=\"175\" width=\"360\" height=\"30\" fill=\"#F5F5F5\" stroke=\"#BDBDBD\"><\u002Frect>\n  <text x=\"308\" y=\"193\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">W3<\u002Ftext>\n  <rect x=\"338\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"354\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"370\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"386\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"402\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"418\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"434\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"450\" y=\"183\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <text x=\"478\" y=\"194\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#616161\">…<\u002Ftext>\n  <text x=\"652\" y=\"194\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#1565C0\">All active<\u002Ftext>\n\n  <!-- W4: 1 active -->\n  <rect x=\"300\" y=\"205\" width=\"360\" height=\"30\" fill=\"#F5F5F5\" stroke=\"#BDBDBD\"><\u002Frect>\n  <text x=\"308\" y=\"223\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">W4<\u002Ftext>\n  <rect x=\"338\" y=\"213\" width=\"14\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n  <rect x=\"354\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"370\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"386\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"402\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"418\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"434\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <rect x=\"450\" y=\"213\" width=\"14\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n  <text x=\"478\" y=\"224\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#616161\">…<\u002Ftext>\n  <text x=\"652\" y=\"224\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#9E9E9E\">31 idle<\u002Ftext>\n\n  <!-- Red dashed warp envelope -->\n  <rect x=\"294\" y=\"80\" width=\"372\" height=\"160\" fill=\"none\" stroke=\"#D32F2F\" stroke-width=\"1.6\" stroke-dasharray=\"5,3\"><\u002Frect>\n\n  <!-- Divergence note -->\n  <text x=\"480\" y=\"260\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#D32F2F\">\n    Warp divergence — short rows idle while Warp 3 (4 nnz) runs to completion\n  <\u002Ftext>\n\n  <!-- Lane legend -->\n  <g transform=\"translate(300, 280)\">\n    <rect x=\"0\" y=\"0\" width=\"12\" height=\"12\" fill=\"#1565C0\"><\u002Frect>\n    <text x=\"18\" y=\"10\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">active lane<\u002Ftext>\n    <rect x=\"100\" y=\"0\" width=\"12\" height=\"12\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"118\" y=\"10\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">idle lane<\u002Ftext>\n    <rect x=\"190\" y=\"0\" width=\"12\" height=\"12\" fill=\"#E65100\"><\u002Frect>\n    <text x=\"208\" y=\"10\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">memory / accumulation<\u002Ftext>\n  <\u002Fg>\n\n  <!-- ======= RIGHT: Memory + Output ======= -->\n  <!-- Dense Scratch Buffer -->\n  <rect x=\"900\" y=\"100\" width=\"320\" height=\"56\" fill=\"#E65100\" stroke=\"#BF360C\"><\u002Frect>\n  <text x=\"1060\" y=\"124\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#FFFFFF\">Dense Scratch Buffer<\u002Ftext>\n  <text x=\"1060\" y=\"142\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#FFE0B2\">cols_B floats · atomicAdd accumulation<\u002Ftext>\n\n  <!-- Orange arrows from each warp box right edge converging into scratch -->\n  <line x1=\"680\" y1=\"100\" x2=\"898\" y2=\"122\" stroke=\"#E65100\" stroke-width=\"1.2\" marker-end=\"url(#arrowOrange)\"><\u002Fline>\n  <line x1=\"680\" y1=\"130\" x2=\"898\" y2=\"128\" stroke=\"#E65100\" stroke-width=\"1.2\" marker-end=\"url(#arrowOrange)\"><\u002Fline>\n  <line x1=\"680\" y1=\"160\" x2=\"898\" y2=\"134\" stroke=\"#E65100\" stroke-width=\"1.2\" marker-end=\"url(#arrowOrange)\"><\u002Fline>\n  <line x1=\"680\" y1=\"190\" x2=\"898\" y2=\"140\" stroke=\"#E65100\" stroke-width=\"1.2\" marker-end=\"url(#arrowOrange)\"><\u002Fline>\n  <line x1=\"680\" y1=\"220\" x2=\"898\" y2=\"146\" stroke=\"#E65100\" stroke-width=\"1.2\" marker-end=\"url(#arrowOrange)\"><\u002Fline>\n\n  <!-- Pass 1 arrow + label -->\n  <line x1=\"1060\" y1=\"156\" x2=\"1060\" y2=\"200\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n  <text x=\"1070\" y=\"175\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">Pass 1: count nnz<\u002Ftext>\n  <text x=\"1070\" y=\"190\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"11\" fill=\"#424242\">→ prefix sum (serial)<\u002Ftext>\n\n  <!-- Pass 2 box -->\n  <rect x=\"900\" y=\"205\" width=\"320\" height=\"56\" fill=\"#F5F5F5\" stroke=\"#9E9E9E\"><\u002Frect>\n  <text x=\"1060\" y=\"228\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" font-weight=\"600\" fill=\"#212121\">Pass 2<\u002Ftext>\n  <text x=\"1060\" y=\"248\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">fill values_C, indices_C<\u002Ftext>\n\n  <!-- Arrow down to Output -->\n  <line x1=\"1060\" y1=\"261\" x2=\"1060\" y2=\"300\" stroke=\"#333333\" stroke-width=\"1.4\" marker-end=\"url(#arrow)\"><\u002Fline>\n\n  <!-- Output CSR box -->\n  <rect x=\"900\" y=\"304\" width=\"320\" height=\"56\" fill=\"#F5F5F5\" stroke=\"#1565C0\" stroke-width=\"1.6\"><\u002Frect>\n  <text x=\"1060\" y=\"327\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#1565C0\">Output Matrix C (CSR)<\u002Ftext>\n  <text x=\"1060\" y=\"346\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"11\" fill=\"#424242\">row_ptr · col_idx · values<\u002Ftext>\n\n  <!-- ======= BOTTOM: Lane Utilization + Bottlenecks ======= -->\n  <rect x=\"20\" y=\"420\" width=\"1240\" height=\"240\" fill=\"#FAFAFA\" stroke=\"#E0E0E0\"><\u002Frect>\n  <text x=\"40\" y=\"448\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#212121\">Lane Utilization (this 5-row example)<\u002Ftext>\n\n  <!-- Left half util bars -->\n  <g transform=\"translate(40, 466)\" font-family=\"ui-monospace, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"#424242\">\n    <!-- W0 -->\n    <text x=\"0\" y=\"14\">W0<\u002Ftext>\n    <rect x=\"40\" y=\"4\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"58\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"76\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"94\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"112\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"130\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"148\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"166\" y=\"4\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"200\" y=\"14\" fill=\"#9E9E9E\">1 / 32 lanes  ·  3.1%<\u002Ftext>\n\n    <!-- W1 -->\n    <text x=\"0\" y=\"42\">W1<\u002Ftext>\n    <rect x=\"40\" y=\"32\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"58\" y=\"32\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"76\" y=\"32\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"94\" y=\"32\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"112\" y=\"32\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"130\" y=\"32\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"148\" y=\"32\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"166\" y=\"32\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"200\" y=\"42\" fill=\"#9E9E9E\">3 / 32 lanes  ·  9.4%<\u002Ftext>\n\n    <!-- W2 -->\n    <text x=\"0\" y=\"70\">W2<\u002Ftext>\n    <rect x=\"40\" y=\"60\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"58\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"76\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"94\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"112\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"130\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"148\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"166\" y=\"60\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"200\" y=\"70\" fill=\"#9E9E9E\">1 / 32 lanes  ·  3.1%<\u002Ftext>\n\n    <!-- W3 -->\n    <text x=\"0\" y=\"98\">W3<\u002Ftext>\n    <rect x=\"40\" y=\"88\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"58\" y=\"88\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"76\" y=\"88\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"94\" y=\"88\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"112\" y=\"88\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"130\" y=\"88\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"148\" y=\"88\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"166\" y=\"88\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"200\" y=\"98\" fill=\"#1565C0\">4 / 32 lanes  ·  12.5%<\u002Ftext>\n\n    <!-- W4 -->\n    <text x=\"0\" y=\"126\">W4<\u002Ftext>\n    <rect x=\"40\" y=\"116\" width=\"16\" height=\"14\" fill=\"#1565C0\"><\u002Frect>\n    <rect x=\"58\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"76\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"94\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"112\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"130\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"148\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <rect x=\"166\" y=\"116\" width=\"16\" height=\"14\" fill=\"#9E9E9E\"><\u002Frect>\n    <text x=\"200\" y=\"126\" fill=\"#9E9E9E\">1 / 32 lanes  ·  3.1%<\u002Ftext>\n  <\u002Fg>\n\n  <!-- Right half: bottlenecks -->\n  <g transform=\"translate(680, 466)\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"12\" fill=\"#424242\">\n    <text x=\"0\" y=\"0\" font-weight=\"700\" font-size=\"14\" fill=\"#212121\">Bottlenecks<\u002Ftext>\n    <text x=\"0\" y=\"24\">• Row-skew → severe warp under-utilization<\u002Ftext>\n    <text x=\"0\" y=\"46\">• atomicAdd contention on Dense Scratch Buffer<\u002Ftext>\n    <text x=\"0\" y=\"68\">• cols_B-sized scratch per warp → global memory pressure<\u002Ftext>\n    <text x=\"0\" y=\"90\">• Two-pass design forces extra global reads of A · B<\u002Ftext>\n    <text x=\"0\" y=\"112\">• Serial prefix sum between passes serializes the grid<\u002Ftext>\n  <\u002Fg>\n\n  <!-- Footer -->\n  <text x=\"640\" y=\"690\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"12\" fill=\"#616161\">\n    One warp per output row  |  atomicAdd for column collisions  |  Two-pass CSR output\n  <\u002Ftext>\n<\u002Fsvg>\n\n\n<\u002Fbody><\u002Fhtml>"
+  </script>
+</body>
+</html>
