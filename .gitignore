@@ -31,3 +31,9 @@ gpu_reduction/*.csv
 # Python cache
 __pycache__/
 *.pyc
+
+# Quartus generated outputs (keep text timing/fit reports)
+FPGA/rtl_proxy/db/
+FPGA/rtl_proxy/incremental_db/
+FPGA/rtl_proxy/output_files/*
+!FPGA/rtl_proxy/output_files/*.rpt
